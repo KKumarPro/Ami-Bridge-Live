@@ -9,6 +9,12 @@ const R = require("../utils/response");
 const upload = async (req, res, next) => {
   try {
     if (!req.file) return R.badRequest(res, "No file uploaded");
+    // The name and type come from the browser and can be faked; the content can't.
+    if (!req.file.buffer.subarray(0, 1024).includes("%PDF-")) {
+      return R.badRequest(res, "Only PDF files are accepted.");
+    }
+    req.file.mimetype = "application/pdf";
+    req.file.originalname = req.file.originalname.replace(/[<>"'`\\\r\n]/g, "_");
 
     // Upload is intentionally save-only; AI runs via /resume/:id/analyze
     const resume = await resumeService.uploadResume(
@@ -48,8 +54,14 @@ const view = async (req, res, next) => {
     const { buffer, name, type } = await resumeService.getResumeFile(
       req.params.resumeId,
     );
-    res.setHeader("Content-Type", type || "application/pdf");
-    res.setHeader("Content-Disposition", `inline; filename="${name}"`);
+    // Never serve an uploaded file as a type the browser would run, such as HTML
+    const isPdf = !type || type === "application/pdf";
+    res.type(isPdf ? "application/pdf" : "application/octet-stream");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set(
+      "Content-Disposition",
+      `${isPdf ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name || "resume.pdf")}`,
+    );
     res.setHeader("Content-Length", buffer.length);
     return res.end(buffer);
   } catch (err) {
@@ -105,7 +117,7 @@ const mentorAISuggest = async (req, res, next) => {
   try {
     const suggestion = await resumeService.getMentorAISuggestion(
       req.params.resumeId,
-      req.body.mentor_name,
+      req.user.name,
       req.body.focus_area,
     );
     return R.ok(res, { suggestion });

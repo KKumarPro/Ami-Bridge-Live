@@ -916,7 +916,6 @@
                     </option>
                     <option value="student">Student</option>
                     <option value="mentor">Mentor</option>
-                    <option value="admin">Admin</option>
                   </select>
                 </div>
                 <button type="submit" class="auth-submit">
@@ -939,6 +938,7 @@
       </div>
     </div>
 
+    <script src="api-client.js"></script>
     <script>
       // ── CURSOR GLOW ──────────────────────────────────────────────────
       (function () {
@@ -1205,10 +1205,7 @@
       }
 
       // ── API ──────────────────────────────────────────────────────────
-      const API_BASE =
-        location.hostname === "localhost" || location.hostname === "127.0.0.1"
-          ? "http://localhost:5000"
-          : "";
+      const API_BASE = window.AMI_API_BASE;
       const DASHBOARD_BY_ROLE = {
         admin: "admin_dashboard.html",
         mentor: "mentor_dashboard.html",
@@ -1226,7 +1223,6 @@
 
       function saveSession(data) {
         localStorage.setItem("ami_user", JSON.stringify(data));
-        if (data.token) localStorage.setItem("ami_token", data.token);
       }
 
       function setSubmitLoading(button, text) {
@@ -1470,27 +1466,17 @@
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || "Something went wrong.");
 
-          if (data.devMode && (data.resetLink || data.resetToken)) {
-            const link =
-              data.resetLink ||
-              window.location.origin +
-                window.location.pathname +
-                "?reset_token=" +
-                encodeURIComponent(data.resetToken);
+          if (data.devMode && data.resetLink) {
+            const link = data.resetLink;
             const devBox = document.getElementById("forgot-dev-box");
             const devLink = document.getElementById("forgot-dev-link");
             devLink.href = link;
             devLink.textContent = link;
             devBox.hidden = false;
             showToast("Reset link generated below.", "success");
-          } else if (!data.emailSent) {
-            showToast(
-              "We could not send the reset email right now. Please try again in a moment.",
-              "error",
-            );
           } else {
             showToast(
-              "Reset link sent. Check your email.",
+              "If that email has an account, a reset link is on its way.",
               "success",
             );
           }

@@ -3,12 +3,40 @@
 const router = require("express").Router();
 const ctrl   = require("../controllers/auth.controller");
 const { validateRegister, validateLogin } = require("../validators/auth.validator");
+const { rateLimit, byEmail, byIpAndEmail } = require("../middlewares/rateLimit.middleware");
 
-router.post("/register", validateRegister, ctrl.register);
-router.post("/login",    validateLogin,    ctrl.login);
-router.post("/verify-email", ctrl.verifySignupOtp);
-router.post("/resend-verification", ctrl.resendSignupOtp);
-router.post("/forgot-password", ctrl.forgotPassword);
-router.post("/reset-password",  ctrl.resetPassword);
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+// Per-IP limits are generous because a whole campus can share one address.
+router.post("/register",
+  rateLimit({ name: "register-ip", max: 60, windowMs: HOUR }),
+  validateRegister, ctrl.register);
+
+router.post("/login",
+  rateLimit({ name: "login-ip", max: 100, windowMs: 15 * MINUTE }),
+  rateLimit({ name: "login-account", max: 10, windowMs: 15 * MINUTE, keyBy: byIpAndEmail }),
+  validateLogin, ctrl.login);
+
+router.post("/logout", ctrl.logout);
+
+// Six-digit codes are guessable, so attempts are capped per account from any IP.
+router.post("/verify-email",
+  rateLimit({ name: "verify-account", max: 10, windowMs: 10 * MINUTE, keyBy: byEmail }),
+  ctrl.verifySignupOtp);
+
+router.post("/resend-verification",
+  rateLimit({ name: "resend-ip", max: 60, windowMs: HOUR }),
+  rateLimit({ name: "resend-account", max: 5, windowMs: HOUR, keyBy: byEmail }),
+  ctrl.resendSignupOtp);
+
+router.post("/forgot-password",
+  rateLimit({ name: "forgot-ip", max: 60, windowMs: HOUR }),
+  rateLimit({ name: "forgot-account", max: 5, windowMs: HOUR, keyBy: byEmail }),
+  ctrl.forgotPassword);
+
+router.post("/reset-password",
+  rateLimit({ name: "reset-ip", max: 60, windowMs: HOUR }),
+  ctrl.resetPassword);
 
 module.exports = router;

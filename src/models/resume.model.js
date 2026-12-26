@@ -26,6 +26,9 @@ const ResumeModel = {
       [resumeId]
     ),
 
+  findOwner: (resumeId) =>
+    pool.query("SELECT student_id FROM resumes WHERE resume_id = $1", [resumeId]),
+
   findFileById: (resumeId) =>
     pool.query(
       "SELECT resume_name, file_data, file_type FROM resumes WHERE resume_id = $1",

@@ -192,7 +192,7 @@ const sendVerificationEmail = async ({ to, name, otp }) => {
     return result;
   } catch (err) {
     logger.warn("Verification email failed:", err.message);
-    return { sent: false, devMode: !hasEmailConfig() };
+    return { sent: false, devMode: !hasSmtpConfig() };
   }
 };
 

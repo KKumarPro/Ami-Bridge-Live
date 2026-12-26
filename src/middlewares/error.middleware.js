@@ -15,8 +15,10 @@ const errorMiddleware = (err, req, res, next) => {
     return res.status(400).json({ error: err.message });
   }
 
-  res.status(err.status || 500).json({
-    error: err.message || "Internal server error",
+  // Unexpected errors can contain database details, so only the log gets them.
+  const status = err.status || 500;
+  res.status(status).json({
+    error: status < 500 && err.message ? err.message : "Internal server error",
   });
 };
 

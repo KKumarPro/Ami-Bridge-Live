@@ -15,6 +15,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script>tailwind.config={theme:{extend:{}}};</script>
+  <script src="api-client.js"></script>
     <link rel="stylesheet" href="style_student_dashboard.css" />
 </head>
 
@@ -947,11 +948,7 @@
     <!-- Application Logic -->
     <script>
       // --- SMART API BASE ---
-      const API_BASE =
-        window.location.hostname === "127.0.0.1" ||
-        window.location.hostname === "localhost"
-          ? "http://localhost:5000"
-          : "";
+      const API_BASE = window.AMI_API_BASE;
 
       // --- 1. GLOBAL DYNAMIC STATE ---
       const state = {
@@ -1028,11 +1025,11 @@
         }
 
         badgesContainer.innerHTML = badges.map((badge) => `
-          <div style="text-align: center; padding: 12px; background: var(--surface-2); border-radius: 8px; border: 1px solid rgba(168, 85, 247, 0.2);" title="${badge.description}">
+          <div style="text-align: center; padding: 12px; background: var(--surface-2); border-radius: 8px; border: 1px solid rgba(168, 85, 247, 0.2);" title="${escapeHtml(badge.description)}">
             <div style="font-size: 28px; margin-bottom: 6px;">
-              <i class="fas ${badge.icon === 'star' ? 'fa-star' : badge.icon === 'trophy' ? 'fa-trophy' : badge.icon === 'flame' ? 'fa-fire' : badge.icon === 'award' ? 'fa-award' : badge.icon === 'lightning-fill' ? 'fa-bolt' : 'fa-badge'}" style="color: ${badge.color || '#A855F7'};"></i>
+              <i class="fas ${badge.icon === 'star' ? 'fa-star' : badge.icon === 'trophy' ? 'fa-trophy' : badge.icon === 'flame' ? 'fa-fire' : badge.icon === 'award' ? 'fa-award' : badge.icon === 'lightning-fill' ? 'fa-bolt' : 'fa-badge'}" style="color: ${escapeHtml(badge.color || '#A855F7')};"></i>
             </div>
-            <p style="font-size: 11px; font-weight: 700; color: var(--fg); line-height: 1.2;">${badge.name}</p>
+            <p style="font-size: 11px; font-weight: 700; color: var(--fg); line-height: 1.2;">${escapeHtml(badge.name)}</p>
           </div>
         `).join("");
       }
@@ -1241,11 +1238,11 @@
         state.companies.forEach((company) => {
           grid.innerHTML += `
             <div class="company-card p-6">
-                <div class="w-14 h-14 rounded-lg ${company.bg_color} ${company.text_color} flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition-transform">
-                    <i class="${company.icon_class}"></i>
+                <div class="w-14 h-14 rounded-lg ${escapeHtml(company.bg_color)} ${escapeHtml(company.text_color)} flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition-transform">
+                    <i class="${escapeHtml(company.icon_class)}"></i>
                 </div>
-                <h3 class="text-lg font-semibold" style="font-family:var(--font-display);color:var(--fg);">${company.company_name}</h3>
-                <p class="text-fg-mute text-sm mb-4 line-clamp-2">${company.description}</p>
+                <h3 class="text-lg font-semibold" style="font-family:var(--font-display);color:var(--fg);">${escapeHtml(company.company_name)}</h3>
+                <p class="text-fg-mute text-sm mb-4 line-clamp-2">${escapeHtml(company.description)}</p>
                 <button onclick="startPractice(${company.company_id})" class="w-full py-2 rounded-lg bg-slate-50 text-primary font-medium border border-slate-200 hover:bg-primary hover:text-white hover:border-primary transition-colors">
                     Start Practice
                 </button>
@@ -1275,10 +1272,7 @@
 
         state.resumes.forEach((res) => {
            // Pre-compute HTML strings to avoid nested backtick conflicts
-           const targetRole = (res.target_role || "Web Developer")
-             .replace(/&/g, "&amp;")
-             .replace(/</g, "&lt;")
-             .replace(/>/g, "&gt;");
+           const targetRole = escapeHtml(res.target_role || "Web Developer");
            const scoreBadge = res.gemini_score != null
              ? '<span style="display:inline-flex;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;' +
                (res.gemini_score >= 70
@@ -1286,13 +1280,12 @@
                  : res.gemini_score >= 50
                  ? 'background:rgba(234,179,8,0.15);color:#facc15;'
                  : 'background:rgba(248,113,113,0.15);color:#f87171;') +
-               '">Ami-Bridge AI: ' + res.gemini_score + '/100</span>'
+               '">Ami-Bridge AI: ' + escapeHtml(res.gemini_score) + '/100</span>'
              : '<span style="display:inline-flex;padding:2px 9px;border-radius:999px;font-size:11px;background:var(--surface-2);color:var(--fg-mute);">Not analyzed</span>';
            const atsBadge = typeof res.ats_score === "number"
              ? '<span style="display:inline-flex;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(99,102,241,0.15);color:#818cf8;">ATS: ' + res.ats_score + '/100</span>'
              : "";
 
-           const safeName = (res.resume_name || 'Resume').replace(/'/g, "\'");
            const roleBadge = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(99,102,241,0.12);color:#818cf8;">' +
              '<i class="fas fa-briefcase"></i> ' + targetRole + '</span>';
 
@@ -1317,7 +1310,7 @@
                          <i class="fas fa-file-pdf"></i>
                      </div>
                      <div style="min-width:0;">
-                         <p style="font-weight:600;color:var(--fg);font-size:13.5px;margin:0 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${res.resume_name || res.file_name || "Resume"}</p>
+                         <p style="font-weight:600;color:var(--fg);font-size:13.5px;margin:0 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(res.resume_name || res.file_name || "Resume")}</p>
                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                            <span style="font-size:11px;color:var(--fg-mute);">${new Date(res.upload_date).toLocaleDateString()}</span>
                            ${roleBadge}
@@ -1327,7 +1320,7 @@
                      </div>
                  </div>
                  <div style="display:flex;gap:7px;flex-shrink:0;margin-left:10px;align-items:center;">
-                     <button onclick="viewResume(${res.resume_id}, '${safeName}')"
+                     <button onclick="viewResume(${res.resume_id}, ${jsArg(res.resume_name || "Resume")})"
                        style="padding:5px 12px;border-radius:8px;background:rgba(37,99,235,0.12);color:#60a5fa;border:none;cursor:pointer;font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px;"
                        onmouseover="this.style.background='#2563eb';this.style.color='#fff'"
                        onmouseout="this.style.background='rgba(37,99,235,0.12)';this.style.color='#60a5fa'"
@@ -1366,10 +1359,10 @@
           tbody.innerHTML += `
             <tr class="hover:bg-slate-50 transition-colors">
                 <td class="px-6 py-4 text-slate-600">${new Date(record.attempt_date).toLocaleDateString()}</td>
-                <td class="px-6 py-4 font-medium text-slate-800">${record.company_name}</td>
+                <td class="px-6 py-4 font-medium text-slate-800">${escapeHtml(record.company_name)}</td>
                 <td class="px-6 py-4">
                     <div class="flex items-center gap-2">
-                        <span class="font-bold text-slate-800">${record.total_score}/${record.max_score}</span>
+                        <span class="font-bold text-slate-800">${escapeHtml(record.total_score)}/${escapeHtml(record.max_score)}</span>
                         <span class="text-xs text-slate-500">(${percentage}%)</span>
                     </div>
                 </td>
@@ -1402,11 +1395,11 @@
                 </div>
                 <div>
                     <div class="flex items-center gap-3 mb-1">
-                        <h4 class="font-bold text-slate-800">${fb.mentor_name}</h4>
-                        <span style="display:inline-flex;padding:2px 9px;border-radius:6px;font-size:11px;font-weight:600;background:rgba(37,99,235,0.12);color:#60a5fa;">${fb.feedback_type}</span>
+                        <h4 class="font-bold text-slate-800">${escapeHtml(fb.mentor_name)}</h4>
+                        <span style="display:inline-flex;padding:2px 9px;border-radius:6px;font-size:11px;font-weight:600;background:rgba(37,99,235,0.12);color:#60a5fa;">${escapeHtml(fb.feedback_type)}</span>
                         <span class="text-xs text-slate-400"><i class="far fa-clock mr-1"></i>${new Date(fb.feedback_date).toLocaleDateString()}</span>
                     </div>
-                    <p class="text-fg-soft text-sm leading-relaxed mt-2">${fb.feedback_text}</p>
+                    <p class="text-fg-soft text-sm leading-relaxed mt-2">${escapeHtml(fb.feedback_text)}</p>
                 </div>
             </div>
           `;
@@ -1493,7 +1486,7 @@
           optionsContainer.innerHTML += `
             <label class="flex items-center gap-3 p-4 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 transition-colors">
                 <input type="radio" name="test-option" value="${index}" class="w-4 h-4 text-primary focus:ring-primary border-slate-300">
-                <span class="text-fg-soft text-sm">${opt}</span>
+                <span class="text-fg-soft text-sm">${escapeHtml(opt)}</span>
             </label>
           `;
         });
@@ -1554,7 +1547,6 @@
         try {
           // 1. Save to Database!
           const payload = {
-            student_id: state.currentUser.id,
             company_id: state.activeTest.companyId,
             total_score: state.activeTest.score,
             max_score: maxScore,
@@ -1796,6 +1788,8 @@
         // Allow slower networks/dev machines.
         xhr.timeout = 120000;
         xhr.open("POST", `${API_BASE}/api/student/${state.currentUser.id}/resumes`);
+        xhr.withCredentials = true;
+        xhr.setRequestHeader("X-Requested-With", "ami-bridge");
         xhr.send(formData);
       }
 
@@ -1943,7 +1937,7 @@
           <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 20px;">
             <i class="fas fa-spinner fa-spin" style="font-size:36px;color:#a855f7;margin-bottom:16px;"></i>
             <p style="font-size:14px;font-weight:600;color:var(--fg);margin:0 0 6px;">Reading your resume...</p>
-            <p style="font-size:12px;color:var(--fg-mute);margin:0;text-align:center;">Ami-Bridge AI is analysing every section in detail for ${targetRole}</p>
+            <p style="font-size:12px;color:var(--fg-mute);margin:0;text-align:center;">Ami-Bridge AI is analysing every section in detail for ${escapeHtml(targetRole)}</p>
           </div>`;
         panel.classList.remove("hidden");
         panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1965,7 +1959,7 @@
               <div style="padding:24px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:14px;text-align:center;">
                 <i class="fas fa-file-circle-exclamation" style="color:#f59e0b;font-size:36px;margin-bottom:12px;display:block;"></i>
                 <p style="font-weight:700;color:var(--fg);font-size:15px;margin:0 0 6px;">Not a Resume</p>
-                <p style="font-size:13px;color:var(--fg-soft);margin:0 0 10px;">${errData.message || "The uploaded PDF does not appear to be a resume or CV."}</p>
+                <p style="font-size:13px;color:var(--fg-soft);margin:0 0 10px;">${escapeHtml(errData.message || "The uploaded PDF does not appear to be a resume or CV.")}</p>
                 <p style="font-size:12px;color:var(--fg-mute);margin:0;">Please upload your actual resume/CV in PDF format.</p>
               </div>`;
             showToast("Document rejected — does not appear to be a resume.", "error");
@@ -1988,7 +1982,7 @@
                 <p style="font-weight:700;color:var(--fg);font-size:15px;margin:0 0 8px;">
                   ${isImageErr ? "Image PDF Analysis Failed" : "Ami-Bridge AI Temporarily Unavailable"}
                 </p>
-                <p style="font-size:13px;color:var(--fg-soft);line-height:1.55;max-width:360px;margin:0 auto 16px;">${data.summary}</p>
+                <p style="font-size:13px;color:var(--fg-soft);line-height:1.55;max-width:360px;margin:0 auto 16px;">${escapeHtml(data.summary)}</p>
                 <div style="display:flex;gap:10px;justify-content:center;">
                   <button onclick="analyzeResume(${resumeId})"
                     style="padding:8px 16px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">
@@ -2028,17 +2022,17 @@
           const strengths = (data.strengths || []).map((s) =>
             `<li style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">
               <i class="fas fa-check-circle" style="color:#22c55e;margin-top:3px;flex-shrink:0;font-size:13px;"></i>
-              <span style="font-size:13px;color:var(--fg);line-height:1.55;">${s}</span>
+              <span style="font-size:13px;color:var(--fg);line-height:1.55;">${escapeHtml(s)}</span>
             </li>`).join("");
 
           const improvements = (data.improvements || []).map((imp) =>
             `<li style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">
               <i class="fas fa-times-circle" style="color:#f87171;margin-top:3px;flex-shrink:0;font-size:13px;"></i>
-              <span style="font-size:13px;color:var(--fg);line-height:1.55;">${imp}</span>
+              <span style="font-size:13px;color:var(--fg);line-height:1.55;">${escapeHtml(imp)}</span>
             </li>`).join("");
 
           const keywords = (data.keywords_missing || []).map((k) =>
-            `<span style="display:inline-flex;padding:4px 11px;background:var(--surface-2);color:var(--fg);border:1px solid var(--border);border-radius:999px;font-size:11.5px;font-weight:600;">${k}</span>`
+            `<span style="display:inline-flex;padding:4px 11px;background:var(--surface-2);color:var(--fg);border:1px solid var(--border);border-radius:999px;font-size:11.5px;font-weight:600;">${escapeHtml(k)}</span>`
           ).join("");
 
           const sectionIcons = {
@@ -2052,8 +2046,8 @@
                 <i class="fas ${sectionIcons[key] || "fa-file-alt"}" style="color:#a855f7;font-size:11px;"></i>
               </div>
               <div style="flex:1;min-width:0;">
-                <p style="font-size:10.5px;font-weight:700;color:var(--fg-mute);text-transform:uppercase;letter-spacing:0.06em;margin:0 0 4px;">${key}</p>
-                <p style="font-size:13px;color:var(--fg);line-height:1.55;margin:0;">${val}</p>
+                <p style="font-size:10.5px;font-weight:700;color:var(--fg-mute);text-transform:uppercase;letter-spacing:0.06em;margin:0 0 4px;">${escapeHtml(key)}</p>
+                <p style="font-size:13px;color:var(--fg);line-height:1.55;margin:0;">${escapeHtml(val)}</p>
               </div>
             </div>`).join("");
 
@@ -2065,7 +2059,7 @@
                 <p style="font-size:11px;font-weight:700;color:#818cf8;text-transform:uppercase;letter-spacing:0.07em;margin:0 0 8px;display:flex;align-items:center;gap:6px;">
                   <i class="fas fa-robot"></i> Ami-Bridge AI Summary
                 </p>
-                <p style="font-size:13px;color:var(--fg);line-height:1.6;margin:0;">${data.summary || "No summary available."}</p>
+                <p style="font-size:13px;color:var(--fg);line-height:1.6;margin:0;">${escapeHtml(data.summary || "No summary available.")}</p>
               </div>
 
               <!-- Pros & Cons -->
@@ -2118,7 +2112,7 @@
           feedbackContent.innerHTML = `
             <div style="padding:24px;text-align:center;">
               <i class="fas fa-exclamation-triangle" style="font-size:28px;color:#f87171;margin-bottom:10px;display:block;"></i>
-              <p style="font-size:13px;font-weight:600;color:var(--fg);margin:0;">${err.message}</p>
+              <p style="font-size:13px;font-weight:600;color:var(--fg);margin:0;">${escapeHtml(err.message)}</p>
             </div>`;
           showToast("Analysis error: " + err.message, "error");
         }
@@ -2165,7 +2159,7 @@
         toast.style.minWidth = "280px";
         toast.innerHTML = `
             <i class="fas ${type === "success" ? "fa-check-circle" : type === "error" ? "fa-exclamation-circle" : "fa-info-circle"}"></i>
-            <span class="font-medium text-sm">${message}</span>
+            <span class="font-medium text-sm">${escapeHtml(message)}</span>
         `;
         container.appendChild(toast);
 
@@ -2234,7 +2228,7 @@
         const overlay = document.getElementById("logout-confirm-overlay");
         if (overlay) overlay.remove();
         showToast("Logging out...", "info");
-        localStorage.removeItem("ami_user");
+        window.amiLogout();
         setTimeout(() => {
           document.body.innerHTML = `<div style="height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg,#020817);"><p style="font-family:var(--font-display,'Space Grotesk'),sans-serif;font-size:18px;font-weight:600;color:var(--fg-mute,#707895);">Redirecting to login…</p></div>`;
           setTimeout(() => { window.location.href = "index.html"; }, 500);
@@ -2449,33 +2443,33 @@
             <!-- Top: role + badge -->
             <div class="flex items-start justify-between gap-3">
               <div class="flex-1 min-w-0">
-                <h3 class="font-bold text-slate-800 text-base leading-snug truncate">${i.role}</h3>
-                <p class="text-sm font-semibold text-primary mt-0.5 truncate">${i.company_name}</p>
+                <h3 class="font-bold text-slate-800 text-base leading-snug truncate">${escapeHtml(i.role)}</h3>
+                <p class="text-sm font-semibold text-primary mt-0.5 truncate">${escapeHtml(i.company_name)}</p>
               </div>
               <span class="intern-badge ${badgeCls} shrink-0">${badgeTxt}</span>
             </div>
 
             <!-- Meta row -->
             <div class="intern-meta">
-              <span><i class="fas fa-map-marker-alt text-primary/60"></i>${i.location}</span>
-              <span><i class="fas fa-clock text-primary/60"></i>${i.duration}</span>
-              ${i.stipend ? `<span><i class="fas fa-indian-rupee-sign text-green-500"></i>${i.stipend}</span>` : ""}
+              <span><i class="fas fa-map-marker-alt text-primary/60"></i>${escapeHtml(i.location)}</span>
+              <span><i class="fas fa-clock text-primary/60"></i>${escapeHtml(i.duration)}</span>
+              ${i.stipend ? `<span><i class="fas fa-indian-rupee-sign text-green-500"></i>${escapeHtml(i.stipend)}</span>` : ""}
             </div>
 
             <!-- Description -->
-            <p class="text-sm text-slate-600 leading-relaxed line-clamp-3">${i.description}</p>
+            <p class="text-sm text-slate-600 leading-relaxed line-clamp-3">${escapeHtml(i.description)}</p>
 
             <!-- Requirements -->
-            ${i.requirements ? `<div class="intern-req"><strong>Requirements</strong>${i.requirements}</div>` : ""}
+            ${i.requirements ? `<div class="intern-req"><strong>Requirements</strong>${escapeHtml(i.requirements)}</div>` : ""}
 
             <!-- Apply CTA -->
-            <a href="${hasEmail ? mailto : "#"}"
+            <a href="${hasEmail ? escapeHtml(mailto) : "#"}"
               class="intern-apply-btn ${hasEmail ? "" : "disabled"}"
               onclick="handleInternshipApply(event, ${hasEmail})"
               style="${applyColor}">
               <i class="fas fa-envelope"></i>
               <span>${hasEmail ? "Send Application Email" : "Email Unavailable"}</span>
-              <span class="intern-apply-email">${emailText}</span>
+              <span class="intern-apply-email">${escapeHtml(emailText)}</span>
             </a>
           </div>`;
         }).join("");
@@ -2592,8 +2586,8 @@
               <i class="fas ${n.icon}" style="font-size:13px;color:${n.color};"></i>
             </div>
             <div style="flex:1;min-width:0;">
-              <p style="font-weight:600;font-size:12.5px;color:var(--fg);margin-bottom:2px;">${n.title}</p>
-              <p style="font-size:12px;color:var(--fg-soft);line-height:1.4;">${n.message}</p>
+              <p style="font-weight:600;font-size:12.5px;color:var(--fg);margin-bottom:2px;">${escapeHtml(n.title)}</p>
+              <p style="font-size:12px;color:var(--fg-soft);line-height:1.4;">${escapeHtml(n.message)}</p>
               <p style="font-size:10.5px;color:var(--fg-mute);margin-top:4px;">${n.time}</p>
             </div>
             <button onclick="event.stopPropagation();dismissNotification(${n.id})"
@@ -2749,10 +2743,10 @@
             </div>
             <div style="flex:1;min-width:0;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                <p style="font-size:13px;font-weight:${isRead ? "500" : "700"};color:var(--fg);line-height:1.3;">${item.title}</p>
+                <p style="font-size:13px;font-weight:${isRead ? "500" : "700"};color:var(--fg);line-height:1.3;">${escapeHtml(item.title)}</p>
                 ${!isRead ? `<span style="width:7px;height:7px;border-radius:50%;background:${item.color};flex-shrink:0;margin-top:4px;"></span>` : ""}
               </div>
-              <p style="font-size:12px;color:var(--fg-soft);margin-top:2px;line-height:1.4;">${item.body}</p>
+              <p style="font-size:12px;color:var(--fg-soft);margin-top:2px;line-height:1.4;">${escapeHtml(item.body)}</p>
               <p style="font-size:11px;color:var(--fg-mute);margin-top:4px;">${timeAgo}</p>
             </div>
           </div>`;

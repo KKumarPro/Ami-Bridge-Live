@@ -15,6 +15,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script>tailwind.config={theme:{extend:{}}};</script>
+  <script src="api-client.js"></script>
     <link rel="stylesheet" href="style_mentor_dashboard.css" />
 </head>
 
@@ -907,11 +908,7 @@
     <!-- Application Logic -->
     <script>
       // --- SMART API BASE ---
-      const API_BASE =
-        window.location.hostname === "127.0.0.1" ||
-        window.location.hostname === "localhost"
-          ? "http://localhost:5000"
-          : "";
+      const API_BASE = window.AMI_API_BASE;
 
       // --- 1. MENTOR DYNAMIC STATE ---
       const state = {
@@ -1143,18 +1140,18 @@
                                 <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(student.avatar)}" class="w-full h-full object-cover">
                             </div>
                             <div>
-                                <h3 class="text-lg font-bold text-slate-800 leading-tight">${student.name}</h3>
-                                <p class="text-fg-mute text-xs mt-1"><i class="fas fa-envelope mr-1"></i>${student.email}</p>
+                                <h3 class="text-lg font-bold text-slate-800 leading-tight">${escapeHtml(student.name)}</h3>
+                                <p class="text-fg-mute text-xs mt-1"><i class="fas fa-envelope mr-1"></i>${escapeHtml(student.email)}</p>
                             </div>
                         </div>
                         <div class="flex-1 space-y-2 mb-6">
                             <div class="flex justify-between text-sm">
                                 <span class="">Course</span>
-                                <span class="font-medium text-slate-800">${student.course}</span>
+                                <span class="font-medium text-slate-800">${escapeHtml(student.course)}</span>
                             </div>
                             <div class="flex justify-between text-sm">
                                 <span class="">Performance</span>
-                                <span class="font-bold ${student.statusColor}">${student.performance}</span>
+                                <span class="font-bold ${student.statusColor}">${escapeHtml(student.performance)}</span>
                             </div>
                         </div>
                         <div class="student-card-actions">
@@ -1176,7 +1173,7 @@
           '<option value="" disabled selected>Select a student...</option>';
 
         state.students.forEach((s) => {
-          const opt = `<option value="${s.id}">${s.name}</option>`;
+          const opt = `<option value="${s.id}">${escapeHtml(s.name)}</option>`;
           perfSelect.innerHTML += opt;
           fbSelect.innerHTML += opt;
         });
@@ -1193,22 +1190,19 @@
         }
 
         state.resumes.forEach((res) => {
-          const safeRole = (res.targetRole || "Web Developer")
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
+          const safeRole = escapeHtml(res.targetRole || "Web Developer");
           const scoreHTML =
             res.gemini_score != null
-              ? `<span class="px-2 py-1 rounded text-xs font-bold ${res.gemini_score >= 70 ? "bg-green-100 text-green-700" : res.gemini_score >= 50 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}">${res.gemini_score}/100</span>`
+              ? `<span class="px-2 py-1 rounded text-xs font-bold ${res.gemini_score >= 70 ? "bg-green-100 text-green-700" : res.gemini_score >= 50 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}">${escapeHtml(res.gemini_score)}/100</span>`
               : `<span class="px-2 py-1 bg-orange-100 text-orange-700 rounded text-xs font-bold">Pending</span>`;
 
           tbody.innerHTML += `
             <tr class="hover:bg-slate-50 transition-colors">
-              <td class="px-6 py-4 font-bold text-slate-800">${res.studentName}</td>
+              <td class="px-6 py-4 font-bold text-slate-800">${escapeHtml(res.studentName)}</td>
               <td class="px-6 py-4">
                 <div class="flex items-center gap-2 text-blue-600 mb-1">
                   <i class="fas fa-file-pdf text-red-500"></i>
-                  <span class="font-medium text-sm">${res.fileName}</span>
+                  <span class="font-medium text-sm">${escapeHtml(res.fileName)}</span>
                 </div>
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-full text-xs font-medium">
                   <i class="fas fa-briefcase"></i>${safeRole}
@@ -1217,11 +1211,11 @@
               <td class="px-6 py-4 text-slate-600 text-sm">${new Date(res.date).toLocaleDateString()}</td>
               <td class="px-6 py-4">${scoreHTML}</td>
               <td class="px-6 py-4 text-right flex items-center justify-end gap-1">
-                <button onclick="viewResumeInline(${res.id}, '${(res.fileName || "").replace(/'/g, "\\'")}')"
+                <button onclick="viewResumeInline(${res.id}, ${jsArg(res.fileName)})"
                   class="px-2 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs transition" title="View PDF">
                   <i class="fas fa-eye"></i>
                 </button>
-                <button onclick="openResumeReviewModal('${res.id}', '${res.studentId}', '${res.studentName}', '${res.fileName}', '${(res.targetRole || "Web Developer").replace(/'/g, "\\'")}')"
+                <button onclick="openResumeReviewModal('${res.id}', '${res.studentId}', ${jsArg(res.studentName)}, ${jsArg(res.fileName)}, ${jsArg(res.targetRole || "Web Developer")})"
                   class="px-2 py-1.5 bg-green-50 text-green-600 hover:bg-green-600 hover:text-white rounded-lg text-xs transition" title="Give Feedback">
                   <i class="fas fa-comment-medical"></i>
                 </button>
@@ -1251,12 +1245,12 @@
                     <div class="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition">
                         <div class="flex justify-between items-start mb-2">
                             <div>
-                                <span class="font-bold text-slate-800">To: ${fb.studentName}</span>
-                                <span class="ml-2 px-2 py-0.5 bg-purple-50 text-primary rounded text-xs font-semibold border border-purple-100">${fb.type}</span>
+                                <span class="font-bold text-slate-800">To: ${escapeHtml(fb.studentName)}</span>
+                                <span class="ml-2 px-2 py-0.5 bg-purple-50 text-primary rounded text-xs font-semibold border border-purple-100">${escapeHtml(fb.type)}</span>
                             </div>
                             <span class="text-xs text-slate-400"><i class="far fa-clock mr-1"></i>${new Date(fb.date).toLocaleDateString()}</span>
                         </div>
-                        <p class="text-fg-soft text-sm leading-relaxed">${fb.text}</p>
+                        <p class="text-fg-soft text-sm leading-relaxed">${escapeHtml(fb.text)}</p>
                     </div>
                 `;
         });
@@ -1319,8 +1313,8 @@
               `
                         <tr>
                             <td class="px-6 py-4 text-slate-600">${new Date(h.attempt_date).toLocaleDateString()}</td>
-                            <td class="px-6 py-4 font-medium text-slate-800">${h.company_name}</td>
-                            <td class="px-6 py-4 font-bold ${colorClass}">${h.total_score}/${h.max_score} (${percentage}%)</td>
+                            <td class="px-6 py-4 font-medium text-slate-800">${escapeHtml(h.company_name)}</td>
+                            <td class="px-6 py-4 font-bold ${colorClass}">${escapeHtml(h.total_score)}/${escapeHtml(h.max_score)} (${percentage}%)</td>
                         </tr>
                     ` + tbody.innerHTML; // Prepend to show latest first
           });
@@ -1346,7 +1340,6 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              mentor_id: state.currentUser.id,
               student_id: studentId,
               feedback_type: type,
               feedback_text: message,
@@ -1385,7 +1378,6 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              mentor_id: state.currentUser.id,
               student_id: studentId,
               feedback_type: "Resume",
               feedback_text: message,
@@ -1433,7 +1425,6 @@
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                mentor_name: state.currentUser.name,
                 focus_area: focus,
               }),
             },
@@ -1490,13 +1481,13 @@
             const rows = data
               .map(
                 (d) => `<tr class="hover:bg-slate-50">
-              <td class="px-4 py-3 font-semibold text-slate-800 text-sm">${d.student_name}</td>
-              <td class="px-4 py-3 text-xs text-slate-500">${d.student_email}</td>
-              <td class="px-4 py-3 text-xs text-indigo-700 font-medium">${String(d.target_role || "Web Developer").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</td>
-              <td class="px-4 py-3 text-xs text-slate-600">${d.education || "—"}</td>
-              <td class="px-4 py-3 text-xs text-slate-600">${Array.isArray(d.skills) ? d.skills.slice(0, 4).join(", ") : d.skills || "—"}</td>
-              <td class="px-4 py-3 text-center">${d.gemini_score != null ? `<span class="px-2 py-1 rounded-full text-xs font-bold ${d.gemini_score >= 70 ? "bg-green-100 text-green-700" : d.gemini_score >= 50 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}">${d.gemini_score}/100</span>` : "<span class='text-slate-400 text-xs'>N/A</span>"}</td>
-              <td class="px-4 py-3 text-center"><button onclick="viewResumeInline(${d.resume_id}, '${(d.resume_name || "").replace(/'/g, "\\'")}')" class="px-2 py-1 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded text-xs transition"><i class="fas fa-eye"></i></button></td>
+              <td class="px-4 py-3 font-semibold text-slate-800 text-sm">${escapeHtml(d.student_name)}</td>
+              <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(d.student_email)}</td>
+              <td class="px-4 py-3 text-xs text-indigo-700 font-medium">${escapeHtml(d.target_role || "Web Developer")}</td>
+              <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(d.education || "—")}</td>
+              <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(Array.isArray(d.skills) ? d.skills.slice(0, 4).join(", ") : d.skills || "—")}</td>
+              <td class="px-4 py-3 text-center">${d.gemini_score != null ? `<span class="px-2 py-1 rounded-full text-xs font-bold ${d.gemini_score >= 70 ? "bg-green-100 text-green-700" : d.gemini_score >= 50 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}">${escapeHtml(d.gemini_score)}/100</span>` : "<span class='text-slate-400 text-xs'>N/A</span>"}</td>
+              <td class="px-4 py-3 text-center"><button onclick="viewResumeInline(${Number(d.resume_id)}, ${jsArg(d.resume_name)})" class="px-2 py-1 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded text-xs transition"><i class="fas fa-eye"></i></button></td>
             </tr>`,
               )
               .join("");
@@ -1509,7 +1500,7 @@
               </tr></thead><tbody class="divide-y divide-slate-100">${rows}</tbody></table></div>`;
           }
         } catch (err) {
-          results.innerHTML = `<div class="p-8 text-center text-red-500">${err.message}</div>`;
+          results.innerHTML = `<div class="p-8 text-center text-red-500">${escapeHtml(err.message)}</div>`;
         } finally {
           btn.innerHTML = '<i class="fas fa-robot"></i> Re-run';
           btn.disabled = false;
@@ -1563,7 +1554,6 @@
         div.classList.remove("hidden");
         const fd = new FormData();
         fd.append("csvFile", file);
-        fd.append("requester_role", state.currentUser.role);
         try {
           const res = await fetch(`${API_BASE}/api/admin/bulk-register`, {
             method: "POST",
@@ -1571,17 +1561,17 @@
           });
           const data = await res.json();
           if (!res.ok) {
-            div.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">${data.error}<br><span class="text-xs">${data.hint || ""}</span></div>`;
+            div.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">${escapeHtml(data.error)}<br><span class="text-xs">${escapeHtml(data.hint || "")}</span></div>`;
             return;
           }
           const sl = data.details.success
             .map(
               (s) =>
-                `<li class="text-green-700 text-xs">${s.name} (${s.email})</li>`,
+                `<li class="text-green-700 text-xs">${escapeHtml(s.name)} (${escapeHtml(s.email)})</li>`,
             )
             .join("");
           const kl = data.details.skipped
-            .map((s) => `<li class="text-yellow-700 text-xs">${s.email}</li>`)
+            .map((s) => `<li class="text-yellow-700 text-xs">${escapeHtml(s.email)}</li>`)
             .join("");
           div.innerHTML = `<div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
             <div style="flex:1;min-width:80px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.25);border-radius:12px;padding:12px;text-align:center;"><p style="font-size:28px;font-weight:900;color:#22c55e;margin:0 0 4px;">${data.created}</p><p style="font-size:11px;color:#16a34a;font-weight:600;">Created</p></div>
@@ -1591,7 +1581,7 @@
           ${kl ? `<div style="background:rgba(234,179,8,0.08);border-radius:12px;padding:12px;font-size:12px;"><p style="font-weight:700;color:#eab308;margin:0 0 6px;">⚠️ Skipped</p><ul style="margin:0;padding-left:16px;color:var(--fg-soft);">${kl}</ul></div>` : ""}`;
           showToast(`${data.created} students registered!`, "success");
         } catch (err) {
-          div.innerHTML = `<div class="p-4 bg-red-50 rounded-xl text-red-700 text-sm">${err.message}</div>`;
+          div.innerHTML = `<div class="p-4 bg-red-50 rounded-xl text-red-700 text-sm">${escapeHtml(err.message)}</div>`;
         }
       }
 
@@ -1663,7 +1653,7 @@
         toast.className = `${colors[type]} text-white px-6 py-3 rounded shadow-lg fade-in flex items-center gap-3`;
         toast.innerHTML = `
                 <i class="fas ${type === "success" ? "fa-check-circle" : type === "error" ? "fa-exclamation-circle" : "fa-info-circle"}"></i>
-                <span class="font-medium text-sm">${message}</span>
+                <span class="font-medium text-sm">${escapeHtml(message)}</span>
             `;
 
         container.appendChild(toast);
@@ -1803,7 +1793,7 @@
         const overlay = document.getElementById("logout-confirm-overlay");
         if (overlay) overlay.remove();
         showToast("Logging out...", "info");
-        localStorage.removeItem("ami_user");
+        window.amiLogout();
         setTimeout(() => {
           document.body.innerHTML = `<div style="height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg,#020817);"><p style="font-family:var(--font-display,'Space Grotesk'),sans-serif;font-size:18px;font-weight:600;color:var(--fg-mute,#707895);">Redirecting to login…</p></div>`;
           setTimeout(() => { window.location.href = "index.html"; }, 500);
@@ -1919,7 +1909,7 @@
           const badgeCls  = isPaid ? "intern-badge-paid" : "intern-badge-unpaid";
           const badgeTxt  = isPaid ? "Paid" : "Unpaid";
           const stipend   = i.stipend
-            ? `<span class="intern-meta-item"><i class="fas fa-indian-rupee-sign" style="color:#22c55e;"></i>${i.stipend}</span>`
+            ? `<span class="intern-meta-item"><i class="fas fa-indian-rupee-sign" style="color:#22c55e;"></i>${escapeHtml(i.stipend)}</span>`
             : "";
 
           return `
@@ -1933,16 +1923,16 @@
               </div>
             </div>
             <div class="intern-grid-card__body">
-              <h3 class="intern-grid-card__role">${i.role}</h3>
-              <p class="intern-grid-card__company" style="color:#a855f7;">${i.company_name}</p>
+              <h3 class="intern-grid-card__role">${escapeHtml(i.role)}</h3>
+              <p class="intern-grid-card__company" style="color:#a855f7;">${escapeHtml(i.company_name)}</p>
               <div class="intern-grid-card__meta">
-                <span class="intern-meta-item"><i class="fas fa-map-marker-alt"></i>${i.location}</span>
-                <span class="intern-meta-item"><i class="fas fa-clock"></i>${i.duration}</span>
+                <span class="intern-meta-item"><i class="fas fa-map-marker-alt"></i>${escapeHtml(i.location)}</span>
+                <span class="intern-meta-item"><i class="fas fa-clock"></i>${escapeHtml(i.duration)}</span>
                 ${stipend}
-                <span class="intern-meta-item"><i class="fas fa-envelope"></i>${i.apply_contact}</span>
+                <span class="intern-meta-item"><i class="fas fa-envelope"></i>${escapeHtml(i.apply_contact)}</span>
               </div>
-              <p class="intern-grid-card__desc">${i.description}</p>
-              ${i.requirements ? `<p class="intern-grid-card__req"><span>Req:</span> ${i.requirements}</p>` : ""}
+              <p class="intern-grid-card__desc">${escapeHtml(i.description)}</p>
+              ${i.requirements ? `<p class="intern-grid-card__req"><span>Req:</span> ${escapeHtml(i.requirements)}</p>` : ""}
             </div>
             <div class="intern-grid-card__footer">
               <button onclick="editMentorInternship(${i.internship_id})" title="Edit" class="intern-action-btn edit">
@@ -2147,8 +2137,8 @@
               <i class="fas ${n.icon}" style="font-size:13px;color:${n.color};"></i>
             </div>
             <div style="flex:1;min-width:0;">
-              <p style="font-weight:600;font-size:12.5px;color:var(--fg);margin-bottom:2px;">${n.title}</p>
-              <p style="font-size:12px;color:var(--fg-soft);line-height:1.4;">${n.message}</p>
+              <p style="font-weight:600;font-size:12.5px;color:var(--fg);margin-bottom:2px;">${escapeHtml(n.title)}</p>
+              <p style="font-size:12px;color:var(--fg-soft);line-height:1.4;">${escapeHtml(n.message)}</p>
               <p style="font-size:10.5px;color:var(--fg-mute);margin-top:4px;">${n.time}</p>
             </div>
             <button onclick="event.stopPropagation();dismissNotification(${n.id})"
@@ -2261,10 +2251,10 @@
             </div>
             <div style="flex:1;min-width:0;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                <p style="font-size:13px;font-weight:${isRead?"500":"700"};color:#0F172A;line-height:1.3;">${item.title}</p>
+                <p style="font-size:13px;font-weight:${isRead?"500":"700"};color:#0F172A;line-height:1.3;">${escapeHtml(item.title)}</p>
                 ${!isRead?`<span style="width:7px;height:7px;border-radius:50%;background:${item.color};flex-shrink:0;margin-top:4px;"></span>`:""}
               </div>
-              <p style="font-size:12px;color:#64748B;margin-top:2px;line-height:1.4;">${item.body}</p>
+              <p style="font-size:12px;color:#64748B;margin-top:2px;line-height:1.4;">${escapeHtml(item.body)}</p>
               <p style="font-size:11px;color:#94A3B8;margin-top:4px;">${_timeAgo(item.time)}</p>
             </div>
           </div>`;

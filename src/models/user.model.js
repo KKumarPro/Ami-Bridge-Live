@@ -20,6 +20,12 @@ const UserModel = {
       [id]
     ),
 
+  findForSession: (id) =>
+    pool.query("SELECT id, name, role, password FROM users WHERE id = $1", [id]),
+
+  updatePasswordHash: (id, hashedPassword) =>
+    pool.query("UPDATE users SET password = $1 WHERE id = $2", [hashedPassword, id]),
+
   create: (name, email, hashedPassword, role) =>
     pool.query(
       `INSERT INTO users (name, email, password, role, email_verified)

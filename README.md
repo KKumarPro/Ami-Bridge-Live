@@ -26,8 +26,8 @@ The platform supports **three distinct user roles**:
 
 **Authentication Features:**
 
-- JWT-based token authentication
-- Bcryptjs password hashing
+- JWT session in an HttpOnly cookie
+- Argon2id password hashing (older bcrypt hashes upgrade at next login)
 - Role-based access control
 - Bulk CSV registration for students
 
@@ -276,7 +276,8 @@ src/
 | `@neondatabase/serverless` | Serverless DB connection      |
 | `@google/generative-ai`    | Gemini AI for resume analysis |
 | `groq-sdk`                 | Groq API for text analysis    |
-| `bcryptjs`                 | Password hashing              |
+| `bcryptjs`                 | Legacy hash checks            |
+| `hash-wasm`                | Argon2id password hashing     |
 | `jsonwebtoken`             | JWT authentication            |
 | `multer`                   | File upload handling          |
 | `pdf-parse`                | PDF text extraction           |
@@ -427,7 +428,7 @@ src/
   - `DATABASE_URL` (PostgreSQL connection string)
   - `GEMINI_API_KEY` (Google AI for resume analysis)
   - `GROQ_API_KEY` (Groq for text analysis)
-  - `JWT_SECRET` (Token signing key)
+  - `JWT_SECRET` (Session signing key, 24+ random characters; required in production)
   - `NODE_ENV` (production/development)
   - `PORT` (Optional, defaults to 5000)
 

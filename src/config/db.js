@@ -97,6 +97,19 @@ const initDB = async () => {
     console.log("[DB] Migration info (non-fatal):", err.message);
   }
 
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS rate_limits (
+        key VARCHAR(400) PRIMARY KEY,
+        count INT NOT NULL,
+        reset_at TIMESTAMPTZ NOT NULL
+      )
+    `);
+  } catch (err) {
+    // Non-fatal — the rate limiter falls back to memory
+    console.log("[DB] Rate limit table (non-fatal):", err.message);
+  }
+
   // 3. Seed badge types
   try {
     await pool.query(`

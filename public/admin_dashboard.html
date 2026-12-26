@@ -15,6 +15,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script>tailwind.config={theme:{extend:{}}};</script>
+  <script src="api-client.js"></script>
     <link rel="stylesheet" href="style_admin_dashboard.css" />
 </head>
 
@@ -1095,11 +1096,7 @@
     <!-- Application Logic -->
     <script>
       // --- SMART API BASE ---
-      const API_BASE =
-        window.location.hostname === "127.0.0.1" ||
-        window.location.hostname === "localhost"
-          ? "http://localhost:5000"
-          : "";
+      const API_BASE = window.AMI_API_BASE;
 
       // --- 1. ADMIN DYNAMIC STATE ---
       const state = {
@@ -1400,8 +1397,8 @@
                     <div class="flex items-center gap-3">
                         <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.name)}" class="w-8 h-8 rounded-full bg-slate-200 object-cover">
                         <div>
-                            <p class="font-bold text-slate-800">${user.name}</p>
-                            <p class="text-xs text-slate-500">${user.email}</p>
+                            <p class="font-bold text-slate-800">${escapeHtml(user.name)}</p>
+                            <p class="text-xs text-slate-500">${escapeHtml(user.email)}</p>
                         </div>
                     </div>
                 </td>
@@ -1434,16 +1431,16 @@
           grid.innerHTML += `
             <div class="company-card">
                 <div class="flex justify-between items-start mb-4">
-                    <div class="company-avatar ${company.bg_color || ""} ${company.text_color || ""}">
-                        <i class="${company.icon_class}"></i>
+                    <div class="company-avatar ${escapeHtml(company.bg_color || "")} ${escapeHtml(company.text_color || "")}">
+                        <i class="${escapeHtml(company.icon_class)}"></i>
                     </div>
                     <div class="company-actions flex gap-2">
                         <button class="hover:text-primary transition"><i class="fas fa-edit"></i></button>
                         <button class="danger" onclick="deleteItem('company')"><i class="fas fa-trash"></i></button>
                     </div>
                 </div>
-                <h3 class="text-lg font-semibold" style="font-family:var(--font-display);color:var(--fg);">${company.company_name}</h3>
-                <p class="text-fg-mute text-sm mb-4 flex-1 line-clamp-2">${company.description}</p>
+                <h3 class="text-lg font-semibold" style="font-family:var(--font-display);color:var(--fg);">${escapeHtml(company.company_name)}</h3>
+                <p class="text-fg-mute text-sm mb-4 flex-1 line-clamp-2">${escapeHtml(company.description)}</p>
                 <div class="pt-4 border-t border-slate-100 flex justify-between items-center">
                     <span class="text-sm font-semibold text-slate-600">Dynamic Bank</span>
                     <button onclick="jumpToQuestions('${company.company_id}')" class="text-sm text-primary font-bold hover:underline">Manage Bank</button>
@@ -1466,8 +1463,8 @@
         } else {
           qCompanyFilter.innerHTML = `<option value="" disabled>Select company</option>`;
           state.companies.forEach((c) => {
-            qCompanyFilter.innerHTML += `<option value="${c.company_id}">${c.company_name}</option>`;
-            modalQCompany.innerHTML += `<option value="${c.company_id}">${c.company_name}</option>`;
+            qCompanyFilter.innerHTML += `<option value="${c.company_id}">${escapeHtml(c.company_name)}</option>`;
+            modalQCompany.innerHTML += `<option value="${c.company_id}">${escapeHtml(c.company_name)}</option>`;
           });
           qCompanyFilter.value = String(state.companies[0].company_id);
           modalQCompany.value = String(state.companies[0].company_id);
@@ -1484,12 +1481,12 @@
         state.users
           .filter((u) => u.role === "mentor")
           .forEach((m) => {
-            mentorSelect.innerHTML += `<option value="${m.id}">${m.name}</option>`;
+            mentorSelect.innerHTML += `<option value="${m.id}">${escapeHtml(m.name)}</option>`;
           });
         state.users
           .filter((u) => u.role === "student")
           .forEach((s) => {
-            studentSelect.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+            studentSelect.innerHTML += `<option value="${s.id}">${escapeHtml(s.name)}</option>`;
           });
       }
 
@@ -1535,7 +1532,7 @@
                         <div class="flex justify-between items-start gap-4">
                             <div>
                                 <span class="text-sm font-bold text-slate-400 mr-2">Q${index + 1}.</span>
-                                <span class="font-medium text-slate-800">${q.question_text}</span>
+                                <span class="font-medium text-slate-800">${escapeHtml(q.question_text)}</span>
                                 <div class="mt-2 text-sm text-green-600 font-semibold"><i class="fas fa-check-circle mr-1"></i> Correct Answer: Option ${answerLetter}</div>
                             </div>
                             <div class="flex gap-2 text-slate-400 shrink-0">
@@ -1565,8 +1562,8 @@
         state.assignments.forEach((assign) => {
           tbody.innerHTML += `
             <tr class="hover:bg-slate-50 transition-colors">
-                <td class="px-6 py-4 font-bold text-purple-700"><i class="fas fa-chalkboard-teacher mr-2 text-slate-400"></i>${assign.mentorName}</td>
-                <td class="px-6 py-4 font-bold text-blue-700"><i class="fas fa-user-graduate mr-2 text-slate-400"></i>${assign.studentName}</td>
+                <td class="px-6 py-4 font-bold text-purple-700"><i class="fas fa-chalkboard-teacher mr-2 text-slate-400"></i>${escapeHtml(assign.mentorName)}</td>
+                <td class="px-6 py-4 font-bold text-blue-700"><i class="fas fa-user-graduate mr-2 text-slate-400"></i>${escapeHtml(assign.studentName)}</td>
                 <td class="px-6 py-4 text-slate-600 text-sm">${assign.date}</td>
                 <td class="px-6 py-4 text-right">
                     <button class="text-red-500 hover:text-red-700 px-3 py-1 bg-red-50 rounded hover:bg-red-100 transition text-xs font-bold uppercase tracking-wider" onclick="revokeAssignment(${assign.id})">Revoke</button>
@@ -1623,8 +1620,7 @@
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
 
         try {
-          // POST to real database via the auth register route
-          const response = await fetch(API_BASE + "/api/auth/register", {
+          const response = await fetch(API_BASE + "/api/admin/users", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1895,7 +1891,7 @@
         toast.className = `${colors[type]} text-white px-6 py-3 rounded shadow-lg fade-in flex items-center gap-3`;
         toast.innerHTML = `
                 <i class="fas ${type === "success" ? "fa-check-circle" : type === "error" ? "fa-exclamation-circle" : "fa-info-circle"}"></i>
-                <span class="font-medium text-sm">${message}</span>
+                <span class="font-medium text-sm">${escapeHtml(message)}</span>
             `;
 
         container.appendChild(toast);
@@ -2035,7 +2031,7 @@
         const overlay = document.getElementById("logout-confirm-overlay");
         if (overlay) overlay.remove();
         showToast("Ending admin session...", "info");
-        localStorage.removeItem("ami_user");
+        window.amiLogout();
         setTimeout(() => {
           document.body.innerHTML = `<div style="height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg,#020817);"><p style="font-family:var(--font-display,'Space Grotesk'),sans-serif;font-size:18px;font-weight:600;color:var(--fg-mute,#707895);">Redirecting to login…</p></div>`;
           setTimeout(() => { window.location.href = "index.html"; }, 500);
@@ -2141,20 +2137,20 @@
             .map(
               (d) => `
             <tr class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 font-semibold text-slate-800 text-sm">${d.student_name}</td>
-              <td class="px-4 py-3 text-xs text-slate-500">${d.student_email}</td>
-              <td class="px-4 py-3 text-xs text-slate-600 max-w-[140px] truncate">${d.education || "—"}</td>
-              <td class="px-4 py-3 text-xs text-slate-600 max-w-[160px]">${Array.isArray(d.skills) ? d.skills.slice(0, 4).join(", ") : d.skills || "—"}</td>
-              <td class="px-4 py-3 text-xs text-slate-600 max-w-[140px] truncate">${Array.isArray(d.projects) ? d.projects.slice(0, 2).join(", ") : "—"}</td>
+              <td class="px-4 py-3 font-semibold text-slate-800 text-sm">${escapeHtml(d.student_name)}</td>
+              <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(d.student_email)}</td>
+              <td class="px-4 py-3 text-xs text-slate-600 max-w-[140px] truncate">${escapeHtml(d.education || "—")}</td>
+              <td class="px-4 py-3 text-xs text-slate-600 max-w-[160px]">${escapeHtml(Array.isArray(d.skills) ? d.skills.slice(0, 4).join(", ") : d.skills || "—")}</td>
+              <td class="px-4 py-3 text-xs text-slate-600 max-w-[140px] truncate">${escapeHtml(Array.isArray(d.projects) ? d.projects.slice(0, 2).join(", ") : "—")}</td>
               <td class="px-4 py-3 text-center">
                 ${
                   d.gemini_score != null
-                    ? `<span class="px-2 py-1 rounded-full text-xs font-bold ${d.gemini_score >= 70 ? "bg-green-100 text-green-700" : d.gemini_score >= 50 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}">${d.gemini_score}/100</span>`
+                    ? `<span class="px-2 py-1 rounded-full text-xs font-bold ${d.gemini_score >= 70 ? "bg-green-100 text-green-700" : d.gemini_score >= 50 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}">${escapeHtml(d.gemini_score)}/100</span>`
                     : '<span class="text-fg-mute text-xs">N/A</span>'
                 }
               </td>
               <td class="px-4 py-3 text-center">
-                <button onclick="adminViewResume(${d.resume_id}, '${(d.resume_name || "Resume").replace(/'/g, "\\\'")}')"
+                <button onclick="adminViewResume(${Number(d.resume_id)}, ${jsArg(d.resume_name || "Resume")})"
                   class="px-2 py-1 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs transition flex items-center gap-1 mx-auto">
                   <i class="fas fa-eye"></i> View
                 </button>
@@ -2169,7 +2165,7 @@
                 <p class="text-sm font-bold text-slate-700">${data.length} resume${data.length !== 1 ? "s" : ""} analyzed</p>
                 <p class="text-xs text-slate-400 mt-0.5">Cached results shown — click Re-run to refresh with latest uploads</p>
               </div>
-              <button onclick="exportAdminOCRCSV()" data-ocr='${JSON.stringify(data).replace(/'/g, "&#39;")}'
+              <button onclick="exportAdminOCRCSV()"
                 class="px-3 py-2 bg-green-50 text-green-700 hover:bg-green-600 hover:text-white rounded-xl text-xs font-medium transition flex items-center gap-2">
                 <i class="fas fa-download"></i> Export CSV
               </button>
@@ -2194,7 +2190,7 @@
           // Store data for CSV export
           window._adminOcrData = data;
         } catch (err) {
-          results.innerHTML = `<div class="p-12 text-center text-red-500"><i class="fas fa-exclamation-triangle text-3xl mb-3 block"></i><p>${err.message}</p></div>`;
+          results.innerHTML = `<div class="p-12 text-center text-red-500"><i class="fas fa-exclamation-triangle text-3xl mb-3 block"></i><p>${escapeHtml(err.message)}</p></div>`;
         } finally {
           btn.innerHTML = '<i class="fas fa-robot mr-2"></i>Re-run Extraction';
           btn.disabled = false;
@@ -2270,7 +2266,6 @@
 
         const formData = new FormData();
         formData.append("csvFile", file);
-        formData.append("requester_role", "admin");
 
         try {
           const res = await fetch(`${API_BASE}/api/admin/bulk-register`, {
@@ -2282,8 +2277,8 @@
           if (!res.ok) {
             div.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
               <p class="font-bold mb-1"><i class="fas fa-exclamation-triangle mr-1"></i> Error</p>
-              <p>${data.error}</p>
-              ${data.hint ? `<p class="text-xs mt-1 text-red-500">${data.hint}</p>` : ""}
+              <p>${escapeHtml(data.error)}</p>
+              ${data.hint ? `<p class="text-xs mt-1 text-red-500">${escapeHtml(data.hint)}</p>` : ""}
             </div>`;
             return;
           }
@@ -2291,19 +2286,19 @@
           const successList = data.details.success
             .map(
               (s) =>
-                `<li class="text-green-700 text-xs py-0.5 border-b border-green-100 last:border-0">${s.name} — ${s.email}</li>`,
+                `<li class="text-green-700 text-xs py-0.5 border-b border-green-100 last:border-0">${escapeHtml(s.name)} — ${escapeHtml(s.email)}</li>`,
             )
             .join("");
           const skipList = data.details.skipped
             .map(
               (s) =>
-                `<li class="text-yellow-700 text-xs py-0.5">${s.email} — ${s.reason}</li>`,
+                `<li class="text-yellow-700 text-xs py-0.5">${escapeHtml(s.email)} — ${escapeHtml(s.reason)}</li>`,
             )
             .join("");
           const failList = data.details.failed
             .map(
               (s) =>
-                `<li class="text-red-700 text-xs py-0.5">${s.email} — ${s.reason}</li>`,
+                `<li class="text-red-700 text-xs py-0.5">${escapeHtml(s.email)} — ${escapeHtml(s.reason)}</li>`,
             )
             .join("");
 
@@ -2360,7 +2355,7 @@
             renderUsers();
           }
         } catch (err) {
-          div.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">Error: ${err.message}</div>`;
+          div.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">Error: ${escapeHtml(err.message)}</div>`;
         }
       }
 
@@ -2513,7 +2508,7 @@
           const activeCls = i.is_active ? "intern-badge-active" : "intern-badge-inactive";
           const activeTxt = i.is_active ? "Active" : "Inactive";
           const stipendHtml = i.stipend
-            ? `<span class="intern-meta-item"><i class="fas fa-indian-rupee-sign" style="color:#22c55e;"></i>${i.stipend}</span>`
+            ? `<span class="intern-meta-item"><i class="fas fa-indian-rupee-sign" style="color:#22c55e;"></i>${escapeHtml(i.stipend)}</span>`
             : "";
 
           return `
@@ -2528,16 +2523,16 @@
               </div>
             </div>
             <div class="intern-grid-card__body">
-              <h3 class="intern-grid-card__role">${i.role}</h3>
-              <p class="intern-grid-card__company">${i.company_name}</p>
+              <h3 class="intern-grid-card__role">${escapeHtml(i.role)}</h3>
+              <p class="intern-grid-card__company">${escapeHtml(i.company_name)}</p>
               <div class="intern-grid-card__meta">
-                <span class="intern-meta-item"><i class="fas fa-map-marker-alt"></i>${i.location}</span>
-                <span class="intern-meta-item"><i class="fas fa-clock"></i>${i.duration}</span>
+                <span class="intern-meta-item"><i class="fas fa-map-marker-alt"></i>${escapeHtml(i.location)}</span>
+                <span class="intern-meta-item"><i class="fas fa-clock"></i>${escapeHtml(i.duration)}</span>
                 ${stipendHtml}
-                <span class="intern-meta-item"><i class="fas fa-envelope"></i>${i.apply_contact}</span>
+                <span class="intern-meta-item"><i class="fas fa-envelope"></i>${escapeHtml(i.apply_contact)}</span>
               </div>
-              <p class="intern-grid-card__desc">${i.description}</p>
-              ${i.requirements ? `<p class="intern-grid-card__req"><span>Req:</span> ${i.requirements}</p>` : ""}
+              <p class="intern-grid-card__desc">${escapeHtml(i.description)}</p>
+              ${i.requirements ? `<p class="intern-grid-card__req"><span>Req:</span> ${escapeHtml(i.requirements)}</p>` : ""}
             </div>
             <div class="intern-grid-card__footer">
               <button onclick="editInternship(${i.internship_id})" title="Edit" class="intern-action-btn edit">
@@ -2742,8 +2737,8 @@
               <i class="fas ${n.icon}" style="font-size:13px;color:${n.color};"></i>
             </div>
             <div style="flex:1;min-width:0;">
-              <p style="font-weight:600;font-size:12.5px;color:var(--fg);margin-bottom:2px;">${n.title}</p>
-              <p style="font-size:12px;color:var(--fg-soft);line-height:1.4;">${n.message}</p>
+              <p style="font-weight:600;font-size:12.5px;color:var(--fg);margin-bottom:2px;">${escapeHtml(n.title)}</p>
+              <p style="font-size:12px;color:var(--fg-soft);line-height:1.4;">${escapeHtml(n.message)}</p>
               <p style="font-size:10.5px;color:var(--fg-mute);margin-top:4px;">${n.time}</p>
             </div>
             <button onclick="event.stopPropagation();dismissNotification(${n.id})"
@@ -2853,10 +2848,10 @@
             </div>
             <div style="flex:1;min-width:0;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                <p style="font-size:13px;font-weight:${isRead?"500":"700"};color:var(--fg);line-height:1.3;">${item.title}</p>
+                <p style="font-size:13px;font-weight:${isRead?"500":"700"};color:var(--fg);line-height:1.3;">${escapeHtml(item.title)}</p>
                 ${!isRead?`<span style="width:7px;height:7px;border-radius:50%;background:${item.color};flex-shrink:0;margin-top:4px;"></span>`:""}
               </div>
-              <p style="font-size:12px;color:var(--fg-soft);margin-top:2px;line-height:1.4;">${item.body}</p>
+              <p style="font-size:12px;color:var(--fg-soft);margin-top:2px;line-height:1.4;">${escapeHtml(item.body)}</p>
               <p style="font-size:11px;color:var(--fg-mute);margin-top:4px;">${_timeAgo(item.time)}</p>
             </div>
           </div>`;

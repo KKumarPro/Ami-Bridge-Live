@@ -5,7 +5,9 @@ const InterviewModel = require("../models/interview.model");
 const UserModel = require("../models/user.model");
 const { pool } = require("../config/db");
 const R = require("../utils/response");
-const bcrypt = require("bcryptjs");
+const { hashPassword } = require("../utils/password");
+const { isEmail, hasMarkup } = require("../utils/validator");
+const { parseId, canAccessStudent } = require("../middlewares/auth.middleware");
 const { parse } = require("csv-parse/sync");
 
 // ── Questions ─────────────────────────────────────────────────────────────────
@@ -30,7 +32,8 @@ const createQuestion = async (req, res, next) => {
 // ── Attempts ──────────────────────────────────────────────────────────────────
 const saveAttempt = async (req, res, next) => {
   try {
-    const { student_id, company_id, total_score, max_score } = req.body;
+    const { company_id, total_score, max_score } = req.body;
+    const student_id = req.user.id;
     const result = await InterviewModel.saveAttempt(
       student_id,
       company_id,
@@ -75,12 +78,13 @@ const getFeedback = async (req, res, next) => {
 
 const saveFeedback = async (req, res, next) => {
   try {
-    const { mentor_id, student_id, feedback_type, feedback_text } = req.body;
-    if (!mentor_id || !student_id || !feedback_text)
-      return R.badRequest(
-        res,
-        "mentor_id, student_id, and feedback_text are required",
-      );
+    const { feedback_type, feedback_text } = req.body;
+    const mentor_id = req.user.id;
+    const student_id = parseId(req.body.student_id);
+    if (!student_id || !feedback_text)
+      return R.badRequest(res, "student_id and feedback_text are required");
+    if (!(await canAccessStudent(req.user, student_id)))
+      return R.forbidden(res, "This student is not assigned to you");
     const result = await InterviewModel.saveFeedback(
       mentor_id,
       student_id,
@@ -204,6 +208,11 @@ const bulkRegister = async (req, res, next) => {
         continue;
       }
 
+      if (!isEmail(email) || hasMarkup(email) || hasMarkup(name)) {
+        results.failed.push({ email: "?", reason: "Invalid name or email" });
+        continue;
+      }
+
       const exists = await pool.query("SELECT id FROM users WHERE email = $1", [
         email,
       ]);
@@ -212,8 +221,7 @@ const bulkRegister = async (req, res, next) => {
         continue;
       }
 
-      const salt = await bcrypt.genSalt(10);
-      const hashed = await bcrypt.hash(password, salt);
+      const hashed = await hashPassword(password);
       const newUser = await pool.query(
         "INSERT INTO users (name, email, password, role) VALUES ($1, $2, $3, 'student') RETURNING id, name, email",
         [name, email, hashed],
@@ -272,6 +280,9 @@ const updateProfile = async (req, res, next) => {
     const { name, course, college, phone, city } = req.body;
     if (!name || !String(name).trim()) {
       return R.badRequest(res, "Name is required.");
+    }
+    if ([name, course, college, phone, city].some(hasMarkup)) {
+      return R.badRequest(res, "Profile fields cannot contain < or >");
     }
     const result = await UserModel.updateProfile(
       Number(id),

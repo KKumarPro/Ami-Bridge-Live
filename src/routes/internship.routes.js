@@ -2,10 +2,13 @@
 
 const router = require("express").Router();
 const ctrl = require("../controllers/internship.controller");
+const { requireAuth, requireRole } = require("../middlewares/auth.middleware");
 
-router.get("/internships", ctrl.getAll);
-router.post("/internships", ctrl.create);
-router.put("/internships/:id", ctrl.update);
-router.delete("/internships/:id", ctrl.remove);
+const canManage = [requireAuth, requireRole("mentor", "admin")];
+
+router.get("/internships", requireAuth, ctrl.getAll);
+router.post("/internships", canManage, ctrl.create);
+router.put("/internships/:id", canManage, ctrl.update);
+router.delete("/internships/:id", canManage, ctrl.remove);
 
 module.exports = router;

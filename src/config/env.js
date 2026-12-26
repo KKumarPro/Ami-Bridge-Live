@@ -1,5 +1,6 @@
 "use strict";
 
+const crypto = require("crypto");
 require("dotenv").config();
 
 const required = ["DATABASE_URL"];
@@ -19,13 +20,27 @@ if (!process.env.GEMINI_API_KEY) {
   );
 }
 
+const NODE_ENV = process.env.NODE_ENV || "development";
+
+// Sessions are signed with this, so anyone who knows it can sign in as anyone.
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET || "";
+  const isWeak = secret.length < 24 || secret === "ami-bridge-secret-change-in-prod";
+  if (!isWeak) return secret;
+  if (NODE_ENV === "production") {
+    throw new Error("JWT_SECRET must be set to a private random value of at least 24 characters");
+  }
+  console.warn("\n⚠️  JWT_SECRET missing or weak — using a temporary one. Logins reset on restart.\n");
+  return crypto.randomBytes(32).toString("hex");
+}
+
 module.exports = {
   PORT: process.env.PORT || 5000,
   DATABASE_URL: process.env.DATABASE_URL,
   GROQ_API_KEY: process.env.GROQ_API_KEY || "",
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
-  JWT_SECRET: process.env.JWT_SECRET || "ami-bridge-secret-change-in-prod",
-  NODE_ENV: process.env.NODE_ENV || "development",
+  JWT_SECRET: getJwtSecret(),
+  NODE_ENV,
   APP_URL: process.env.APP_URL || "",
   SMTP_URL: process.env.SMTP_URL || "",
   SMTP_HOST: process.env.SMTP_HOST || "",

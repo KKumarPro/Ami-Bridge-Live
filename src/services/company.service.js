@@ -22,7 +22,9 @@ const getQuestions = async (companyId) => {
 const createQuestion = async (data) => {
   const { company_id, question_text, option_a, option_b, option_c, option_d, correct_answer } = data;
   if (!company_id || !question_text || !option_a || !option_b) {
-    throw new Error("company_id, question_text, option_a, and option_b are required.");
+    const err = new Error("company_id, question_text, option_a, and option_b are required.");
+    err.status = 400;
+    throw err;
   }
   const result = await InterviewModel.createQuestion(
     company_id,
