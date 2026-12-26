@@ -1,11 +1,9 @@
 "use strict";
 
 const CompanyModel  = require("../models/company.model");
-const InterviewModel = require("../models/interview.model");
 const { cached, invalidate } = require("../utils/cache");
 
 const COMPANIES_KEY = "companies";
-const questionsKey = (companyId) => `questions:${companyId}`;
 const TTL_SECONDS = 600; // edits clear the entry at once; this limits any missed clear
 
 const getAllCompanies = () =>
@@ -18,27 +16,4 @@ const createCompany = async (data) => {
   return result.rows[0];
 };
 
-const getQuestions = (companyId) =>
-  cached(questionsKey(companyId), TTL_SECONDS, async () => (await InterviewModel.getQuestionsByCompany(companyId)).rows);
-
-const createQuestion = async (data) => {
-  const { company_id, question_text, option_a, option_b, option_c, option_d, correct_answer } = data;
-  if (!company_id || !question_text || !option_a || !option_b) {
-    const err = new Error("company_id, question_text, option_a, and option_b are required.");
-    err.status = 400;
-    throw err;
-  }
-  const result = await InterviewModel.createQuestion(
-    company_id,
-    question_text,
-    option_a,
-    option_b,
-    option_c ?? null,
-    option_d ?? null,
-    correct_answer ?? 0,
-  );
-  await invalidate(questionsKey(company_id));
-  return result.rows[0];
-};
-
-module.exports = { getAllCompanies, createCompany, getQuestions, createQuestion };
+module.exports = { getAllCompanies, createCompany };

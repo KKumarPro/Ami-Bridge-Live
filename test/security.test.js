@@ -13,8 +13,8 @@ before(async () => {
 });
 after(() => server.close());
 
-const ROUTES = `GET /api/companies|POST /api/companies|GET /api/questions/1|POST /api/questions|GET /api/users/4|PUT /api/users/4
-POST /api/attempts|GET /api/student/4/attempts|GET /api/student/4/feedback|POST /api/feedback|GET /api/mentor/2/overview
+const ROUTES = `GET /api/companies|POST /api/companies|GET /api/questions/1|POST /api/questions|PUT /api/questions/1|DELETE /api/questions/1|GET /api/users/4|PUT /api/users/4
+GET /api/quizzes|POST /api/quizzes/1/start|PUT /api/quiz-sessions/1|POST /api/quiz-sessions/1/submit|GET /api/attempts/1/review|GET /api/student/4/attempts|GET /api/student/4/feedback|POST /api/feedback|GET /api/mentor/2/overview
 GET /api/admin/users|POST /api/admin/users|GET /api/admin/summary|GET /api/admin/people|GET /api/admin/latency
 GET /api/admin/assignments|POST /api/admin/assignments|DELETE /api/admin/assignments/1
 GET /api/internships|POST /api/internships|PUT /api/internships/1|DELETE /api/internships/1
@@ -39,7 +39,7 @@ test("every data route needs a login", async () => {
 });
 
 test("students cannot use staff routes", async () => {
-  const staff = ROUTES.filter(([m, p]) => /admin|\/mentor/.test(p) || (m !== "GET" && /companies|questions|internships|feedback$/.test(p)));
+  const staff = ROUTES.filter(([m, p]) => /admin|\/mentor|questions/.test(p) || (m !== "GET" && /companies|questions|internships|feedback$/.test(p)));
   for (const [method, path] of staff) assert.equal((await send(method, path, student)).status, 403, `${method} ${path}`);
 });
 
@@ -69,8 +69,6 @@ test("users act only as themselves", async () => {
   assert.equal((await call("GET", "/api/users/4", { as: student })).status, 200);
   assert.equal((await call("GET", "/api/users/5", { as: student })).status, 403);
   assert.equal((await call("PUT", "/api/users/4", { as: student, body: { name: "<img src=x>" } })).status, 400);
-  const attempt = await call("POST", "/api/attempts", { as: student, body: { student_id: 5, company_id: 1, total_score: 1, max_score: 2 } });
-  assert.equal(attempt.data.student_id, 4);
   const feedback = (student_id) => call("POST", "/api/feedback", { as: mentor, body: { mentor_id: 3, student_id, feedback_text: "ok" } });
   assert.equal((await feedback(4)).data.mentor_id, 2);
   assert.equal((await feedback(5)).status, 403);
@@ -79,7 +77,7 @@ test("users act only as themselves", async () => {
 
 test("bad ids and database errors reveal nothing", async () => {
   assert.equal((await call("GET", "/api/student/4'%20OR%201=1/attempts", { as: admin })).status, 400);
-  const broken = await call("GET", "/api/questions/abc", { as: admin });
+  const broken = await call("POST", "/api/admin/assignments", { as: admin, body: { mentor_id: "abc", student_id: 4 } });
   assert.equal(broken.status, 500);
   assert.equal(broken.data.error, "Internal server error");
 });

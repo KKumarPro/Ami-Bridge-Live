@@ -17,8 +17,10 @@
   <script>tailwind.config={theme:{extend:{}}};</script>
   <script src="api-client.js"></script>
   <script src="dashboard-ui.js"></script>
+  <script src="quiz.js"></script>
     <link rel="stylesheet" href="style_student_dashboard.css" />
   <link rel="stylesheet" href="dashboard-ui.css" />
+  <link rel="stylesheet" href="quiz.css" />
 </head>
 
   <body>
@@ -388,12 +390,14 @@
                   Select a Company
                 </h2>
                 <p class="text-fg-mute mt-1">
-                  Practice curated technical and aptitude questions.
+                  Timed quizzes on the topics each company tests, with explanations.
+                </p>
+                <p class="quiz-note">
+                  These are original practice questions, not official or leaked papers.
                 </p>
               </div>
             </div>
             <div
-              class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
               id="company-grid"
             >
               <div class="skeleton skeleton-card" aria-hidden="true"></div>
@@ -402,122 +406,8 @@
             </div>
           </div>
 
-          <!-- Active Test View -->
-          <div
-            id="active-test-view"
-            class="hidden panel-card p-8 max-w-3xl mx-auto"
-          >
-            <div class="flex justify-between items-center mb-8 border-b pb-4">
-              <div>
-                <h3
-                  id="test-company-name"
-                  style="font-family:'Outfit',sans-serif;letter-spacing:-0.3px;font-size:30px;font-weight:700;color:var(--c-blue-1);"
-                >
-                  Company
-                </h3>
-                <p class="">Assessment Test</p>
-              </div>
-              <div class="text-right">
-                <span class="text-sm font-semibold text-slate-500"
-                  >Question</span
-                >
-                <div style="font-family:'Outfit',sans-serif;letter-spacing:-0.3px;font-size:20px;font-weight:700;color:var(--fg);">
-                  <span id="current-q-num">1</span> /
-                  <span id="total-q-num">5</span>
-                </div>
-              </div>
-            </div>
-
-            <div id="question-container" class="mb-8">
-              <h4
-                id="question-text"
-                class="text-lg font-medium text-slate-800 mb-6"
-              >
-                Loading question...
-              </h4>
-              <div id="options-container" class="space-y-3">
-                <!-- Options rendered by JS -->
-              </div>
-            </div>
-
-            <div class="flex justify-between pt-6 border-t border-slate-100">
-              <button
-                onclick="cancelTest()"
-                class="px-5 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 transition-colors font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                id="next-btn"
-                onclick="nextQuestion()"
-                class="px-6 py-2 rounded-lg bg-primary text-white hover:bg-primaryHover transition-colors font-medium"
-              >
-                Next Question
-              </button>
-              <button
-                id="submit-test-btn"
-                onclick="submitTest()"
-                class="hidden px-6 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors font-medium flex items-center gap-2"
-              >
-                Submit Assessment
-              </button>
-            </div>
-          </div>
-
-          <!-- Test Result View -->
-          <div
-            id="test-result-view"
-            class="hidden panel-card p-10 max-w-2xl mx-auto text-center"
-          >
-            <div
-              class="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl"
-            >
-              <i class="fas fa-check"></i>
-            </div>
-            <h2 style="font-family:'Outfit',sans-serif;letter-spacing:-0.3px;" text-3xl font-bold text-slate-800 mb-2">
-              Assessment Complete!
-            </h2>
-            <p class="text-fg-mute mb-8">
-              Your responses have been recorded and saved to your history.
-            </p>
-
-            <div class="flex justify-center gap-8 mb-8">
-              <div
-                class="bg-slate-50 p-6 rounded-xl border border-slate-100 min-w-[150px]"
-              >
-                <p
-                  class="text-fg-mute text-sm font-bold uppercase tracking-wide"
-                >
-                  Your Score
-                </p>
-                <p class="kpi-value" style="color:var(--c-blue-1);">
-                  <span id="result-score">0</span
-                  ><span class="text-xl text-slate-400"
-                    >/<span id="result-max">0</span></span
-                  >
-                </p>
-              </div>
-              <div
-                class="bg-slate-50 p-6 rounded-xl border border-slate-100 min-w-[150px]"
-              >
-                <p
-                  class="text-fg-mute text-sm font-bold uppercase tracking-wide"
-                >
-                  Accuracy
-                </p>
-                <p class="kpi-value" style="color:var(--c-blue-1);">
-                  <span id="result-percentage">0</span>%
-                </p>
-              </div>
-            </div>
-
-            <button
-              onclick="resetPracticeDashboard()"
-              class="px-6 py-3 rounded-lg bg-primary text-white hover:bg-primaryHover transition-colors font-medium shadow-md"
-            >
-              Back to Practice Dashboard
-            </button>
-          </div>
+          <!-- Instructions, quiz and results. Drawn by quiz.js -->
+          <div id="quiz-stage" class="hidden"></div>
         </div>
 
         <!-- SECTION: RESUME -->
@@ -771,6 +661,7 @@
                     <th class="px-6 py-4 font-semibold">Company</th>
                     <th class="px-6 py-4 font-semibold">Score</th>
                     <th class="px-6 py-4 font-semibold">Status</th>
+                    <th class="px-6 py-4 font-semibold">Answers</th>
                   </tr>
                 </thead>
                 <tbody
@@ -951,44 +842,6 @@
         history: [],
         feedback: [],
         internships: [],
-        activeTest: {
-          isActive: false,
-          companyId: null,
-          questions: [],
-          currentIndex: 0,
-          score: 0,
-        },
-      };
-
-      // Mock Question Bank Factory (Used until database questions are fully populated)
-      const generateQuestions = (companyName) => {
-        return [
-          {
-            q: `Which data structure is best for a LRU cache at ${companyName}?`,
-            options: [
-              "Array & Linked List",
-              "Hash Map & Doubly Linked List",
-              "Queue & Stack",
-              "Binary Tree",
-            ],
-            correct: 1,
-          },
-          {
-            q: `How would you handle distributed transactions?`,
-            options: [
-              "Two-Phase Commit",
-              "Saga Pattern",
-              "Both A and B",
-              "Neither",
-            ],
-            correct: 2,
-          },
-          {
-            q: `Time complexity of finding an element in a balanced BST?`,
-            options: ["O(1)", "O(n)", "O(log n)", "O(n log n)"],
-            correct: 2,
-          },
-        ];
       };
 
       // --- 2. INITIALIZATION & DATA FETCHING ---
@@ -1116,7 +969,7 @@
         try {
           const [companiesRes, historyRes, resumesRes, feedbackRes, streakRes, badgesRes] =
             await Promise.all([
-              fetch(`${API_BASE}/api/companies`),
+              fetch(`${API_BASE}/api/quizzes`),
               fetch(`${API_BASE}/api/student/${loggedInUser.id}/attempts`),
               fetch(`${API_BASE}/api/student/${loggedInUser.id}/resumes`),
               fetch(`${API_BASE}/api/student/${loggedInUser.id}/feedback`),
@@ -1150,7 +1003,7 @@
         }
 
         // 4. Render UI Elements
-        renderCompanyGrid();
+        renderQuizList();
         renderResumes();
         renderHistory();
         renderFeedback();
@@ -1212,35 +1065,6 @@
       }
 
       // --- 3. DYNAMIC UI RENDERERS (With Empty States) ---
-
-      function renderCompanyGrid() {
-        const grid = document.getElementById("company-grid");
-        grid.innerHTML = "";
-
-        if (state.companies.length === 0) {
-          grid.innerHTML = `<div class="col-span-full text-center p-12 text-slate-500 bg-white rounded-2xl border border-slate-200 shadow-sm">
-                <i class="fas fa-building text-4xl text-slate-300 mb-3"></i>
-                <p class="font-bold">No practice tests available yet.</p>
-                <p class="text-sm">Check back later for new company assessments.</p>
-            </div>`;
-          return;
-        }
-
-        state.companies.forEach((company) => {
-          grid.innerHTML += `
-            <div class="company-card p-6">
-                <div class="w-14 h-14 rounded-lg ${escapeHtml(company.bg_color)} ${escapeHtml(company.text_color)} flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition-transform">
-                    <i class="${escapeHtml(company.icon_class)}"></i>
-                </div>
-                <h3 class="text-lg font-semibold" style="font-family:var(--font-display);color:var(--fg);">${escapeHtml(company.company_name)}</h3>
-                <p class="text-fg-mute text-sm mb-4 line-clamp-2">${escapeHtml(company.description)}</p>
-                <button onclick="startPractice(${company.company_id})" class="w-full py-2 rounded-lg bg-slate-50 text-primary font-medium border border-slate-200 hover:bg-primary hover:text-white hover:border-primary transition-colors">
-                    Start Practice
-                </button>
-            </div>
-          `;
-        });
-      }
 
       function renderResumes() {
         const list = document.getElementById("resume-list");
@@ -1334,7 +1158,7 @@
 
         if (state.history.length === 0) {
           tbody.innerHTML =
-            '<tr><td colspan="4" class="text-center py-10 text-slate-500 italic">No assessment history found. Head to the Practice tab to take your first test!</td></tr>';
+            '<tr><td colspan="5" class="text-center py-10 text-slate-500 italic">No assessment history found. Head to the Practice tab to take your first test!</td></tr>';
           return;
         }
 
@@ -1358,6 +1182,9 @@
                     </div>
                 </td>
                 <td class="px-6 py-4">${statusBadge}</td>
+                <td class="px-6 py-4">${record.quiz_session_id
+                  ? `<button type="button" class="quiz-btn" onclick="openReview(${Number(record.attempt_id)})">Review</button>`
+                  : '<span class="text-xs text-slate-500">Not available</span>'}</td>
             </tr>
           `;
         });
@@ -1409,188 +1236,16 @@
           state.history.forEach((h) => {
             totalScore += h.total_score;
             totalMax += h.max_score;
-            if (h.total_score > highest) highest = h.total_score;
+            highest = Math.max(highest, Math.round((h.total_score / h.max_score) * 100));
           });
 
           const avg = Math.round((totalScore / totalMax) * 100);
           document.getElementById("stat-avg-accuracy").innerText = avg + "%";
-          document.getElementById("stat-high-score").innerText = highest;
+          document.getElementById("stat-high-score").innerText = highest + "%";
         } else {
           document.getElementById("stat-avg-accuracy").innerText = "0%";
-          document.getElementById("stat-high-score").innerText = "0";
+          document.getElementById("stat-high-score").innerText = "0%";
         }
-      }
-
-      // --- 4. TEST / PRACTICE LOGIC ---
-
-      async function startPractice(companyId) {
-        const company = state.companies.find((c) => c.company_id === companyId);
-
-        state.activeTest.isActive = true;
-        state.activeTest.companyId = companyId;
-        state.activeTest.currentIndex = 0;
-        state.activeTest.score = 0;
-
-        // Try to fetch real questions, fallback to mock if none exist in DB yet
-        try {
-          const res = await fetch(`${API_BASE}/api/questions/${companyId}`);
-          const realQuestions = await res.json();
-
-          if (realQuestions.length > 0) {
-            // Format real DB questions to match our UI state format
-            state.activeTest.questions = realQuestions.map((rq) => ({
-              q: rq.question_text,
-              options: [rq.option_a, rq.option_b, rq.option_c, rq.option_d],
-              correct: parseInt(rq.correct_answer),
-            }));
-          } else {
-            state.activeTest.questions = generateQuestions(
-              company.company_name,
-            );
-          }
-        } catch (e) {
-          state.activeTest.questions = generateQuestions(company.company_name);
-        }
-
-        // UI Transitions
-        document.getElementById("practice-dashboard").classList.add("hidden");
-        document.getElementById("active-test-view").classList.remove("hidden");
-        document.getElementById("test-company-name").innerText =
-          company.company_name;
-        document.getElementById("total-q-num").innerText =
-          state.activeTest.questions.length;
-
-        loadQuestion();
-      }
-
-      function loadQuestion() {
-        const qIndex = state.activeTest.currentIndex;
-        const qData = state.activeTest.questions[qIndex];
-
-        document.getElementById("current-q-num").innerText = qIndex + 1;
-        document.getElementById("question-text").innerText = qData.q;
-
-        const optionsContainer = document.getElementById("options-container");
-        optionsContainer.innerHTML = "";
-
-        qData.options.forEach((opt, index) => {
-          optionsContainer.innerHTML += `
-            <label class="flex items-center gap-3 p-4 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 transition-colors">
-                <input type="radio" name="test-option" value="${index}" class="w-4 h-4 text-primary focus:ring-primary border-slate-300">
-                <span class="text-fg-soft text-sm">${escapeHtml(opt)}</span>
-            </label>
-          `;
-        });
-
-        // Toggle Next/Submit buttons
-        if (qIndex === state.activeTest.questions.length - 1) {
-          document.getElementById("next-btn").classList.add("hidden");
-          document.getElementById("submit-test-btn").classList.remove("hidden");
-        } else {
-          document.getElementById("next-btn").classList.remove("hidden");
-          document.getElementById("submit-test-btn").classList.add("hidden");
-        }
-      }
-
-      function nextQuestion() {
-        const selected = document.querySelector(
-          'input[name="test-option"]:checked',
-        );
-        if (!selected) {
-          showToast("Please select an answer to continue.", "error");
-          return;
-        }
-
-        const currentQ =
-          state.activeTest.questions[state.activeTest.currentIndex];
-        if (parseInt(selected.value) === currentQ.correct) {
-          state.activeTest.score++;
-        }
-
-        state.activeTest.currentIndex++;
-        loadQuestion();
-      }
-
-      async function submitTest() {
-        const selected = document.querySelector(
-          'input[name="test-option"]:checked',
-        );
-        if (!selected) {
-          showToast("Please select an answer to submit.", "error");
-          return;
-        }
-
-        // Grade last question
-        const currentQ =
-          state.activeTest.questions[state.activeTest.currentIndex];
-        if (parseInt(selected.value) === currentQ.correct) {
-          state.activeTest.score++;
-        }
-
-        const maxScore = state.activeTest.questions.length;
-
-        // Show loading state on button
-        const submitBtn = document.getElementById("submit-test-btn");
-        const origText = submitBtn.innerHTML;
-        submitBtn.innerHTML =
-          '<i class="fas fa-spinner fa-spin"></i> Submitting...';
-
-        try {
-          // 1. Save to Database!
-          const payload = {
-            company_id: state.activeTest.companyId,
-            total_score: state.activeTest.score,
-            max_score: maxScore,
-          };
-
-          await fetch(`${API_BASE}/api/attempts`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-
-          // 2. Fetch updated history from Database
-          const histRes = await fetch(
-            `${API_BASE}/api/student/${state.currentUser.id}/attempts`,
-          );
-          state.history = await histRes.json();
-
-          // 3. Update UI Views
-          document.getElementById("active-test-view").classList.add("hidden");
-          document
-            .getElementById("test-result-view")
-            .classList.remove("hidden");
-
-          document.getElementById("result-score").innerText =
-            state.activeTest.score;
-          document.getElementById("result-max").innerText = maxScore;
-          document.getElementById("result-percentage").innerText = Math.round(
-            (state.activeTest.score / maxScore) * 100,
-          );
-
-          // 4. Re-render dynamic elements
-          renderHistory();
-          updateDashboardStats();
-          showToast("Assessment saved to your history!", "success");
-        } catch (error) {
-          console.error(error);
-          showToast("Error saving test results.", "error");
-        } finally {
-          submitBtn.innerHTML = origText;
-        }
-      }
-
-      function cancelTest() {
-        state.activeTest.isActive = false;
-        resetPracticeDashboard();
-      }
-
-      function resetPracticeDashboard() {
-        document.getElementById("test-result-view").classList.add("hidden");
-        document.getElementById("active-test-view").classList.add("hidden");
-        document
-          .getElementById("practice-dashboard")
-          .classList.remove("hidden");
       }
 
       // --- 5. UTILITY & ACTIONS ---

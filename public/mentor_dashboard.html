@@ -1268,14 +1268,14 @@
 
         if (history.length === 0) {
           document.getElementById("perf-avg-accuracy").innerText = "0%";
-          document.getElementById("perf-high-score").innerText = "0";
+          document.getElementById("perf-high-score").innerText = "0%";
           tbody.innerHTML =
             '<tr><td colspan="3" class="text-center py-6 text-slate-500 italic">No assessment data available.</td></tr>';
         } else {
           history.forEach((h) => {
             totalScore += h.total_score;
             totalMax += h.max_score;
-            if (h.total_score > highest) highest = h.total_score;
+            highest = Math.max(highest, Math.round((h.total_score / h.max_score) * 100));
 
             const percentage = Math.round((h.total_score / h.max_score) * 100);
             let colorClass =
@@ -1293,7 +1293,7 @@
 
           const avg = Math.round((totalScore / totalMax) * 100);
           document.getElementById("perf-avg-accuracy").innerText = avg + "%";
-          document.getElementById("perf-high-score").innerText = highest;
+          document.getElementById("perf-high-score").innerText = highest + "%";
         }
 
         // Draw Chart

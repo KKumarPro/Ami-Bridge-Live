@@ -1,9 +1,9 @@
 "use strict";
 
-const companyService = require("../services/company.service");
+const questionService = require("../services/question.service");
+const quizService = require("../services/quiz.service");
 const InterviewModel = require("../models/interview.model");
 const UserModel = require("../models/user.model");
-const badgeService = require("../services/badge.service");
 const adminService = require("../services/admin.service");
 const mentorService = require("../services/mentor.service");
 const { bulkRegister: registerFromCsv } = require("../services/bulkRegister.service");
@@ -12,58 +12,55 @@ const { hasMarkup } = require("../utils/validator");
 const { parsePage, text, toPage } = require("../utils/pagination");
 const { parseId, canAccessStudent } = require("../middlewares/auth.middleware");
 
-// ── Questions ─────────────────────────────────────────────────────────────────
-const getQuestions = async (req, res, next) => {
-  try {
-    const questions = await companyService.getQuestions(req.params.companyId);
-    return R.ok(res, questions);
-  } catch (err) {
-    next(err);
-  }
+// ── Question bank (admin) ─────────────────────────────────────────────────────
+const getQuestions = async (req, res) => R.ok(res, await questionService.list(req.params.companyId));
+
+const createQuestion = async (req, res) => R.created(res, await questionService.create(req.body));
+
+const updateQuestion = async (req, res) => R.ok(res, await questionService.update(req.params.id, req.body));
+
+const deleteQuestion = async (req, res) => R.ok(res, await questionService.remove(req.params.id));
+
+// ── Quizzes ───────────────────────────────────────────────────────────────────
+const getQuizzes = async (req, res) => R.ok(res, await quizService.list(req.user.id));
+
+const startQuiz = async (req, res) => {
+  const companyId = parseId(req.params.companyId);
+  if (!companyId) return R.badRequest(res, "Invalid id");
+  return R.ok(res, await quizService.start(req.user.id, companyId));
 };
 
-const createQuestion = async (req, res, next) => {
-  try {
-    const question = await companyService.createQuestion(req.body);
-    return R.created(res, question);
-  } catch (err) {
-    next(err);
-  }
+const saveAnswers = async (req, res) => {
+  const sessionId = parseId(req.params.id);
+  if (!sessionId) return R.badRequest(res, "Invalid id");
+  if (!(await quizService.saveAnswers(req.user.id, sessionId, req.body?.answers)))
+    return R.notFound(res, "This quiz is no longer open.");
+  return R.ok(res, { saved: true });
 };
 
-// ── Attempts ──────────────────────────────────────────────────────────────────
-const saveAttempt = async (req, res, next) => {
-  try {
-    const { company_id, total_score, max_score } = req.body;
-    const student_id = req.user.id;
-    const result = await InterviewModel.saveAttempt(
-      student_id,
-      company_id,
-      total_score,
-      max_score,
-    );
-
-    // Award quiz badges
-    try {
-      const attempts = await InterviewModel.countAttempts(student_id);
-      await badgeService.awardQuizBadges(student_id, attempts.rows[0].count);
-    } catch (e) {
-      // Non-fatal
-    }
-
-    return R.created(res, result.rows[0]);
-  } catch (err) {
-    next(err);
-  }
+const submitQuiz = async (req, res) => {
+  const sessionId = parseId(req.params.id);
+  if (!sessionId) return R.badRequest(res, "Invalid id");
+  const attemptId = await quizService.submit(req.user.id, sessionId, req.body?.answers);
+  if (!attemptId) return R.notFound(res, "Quiz not found.");
+  return R.ok(res, await quizService.getReview(attemptId));
 };
 
-const getAttempts = async (req, res, next) => {
-  try {
-    const result = await InterviewModel.getAttemptsByStudent(req.params.id);
-    return R.ok(res, result.rows);
-  } catch (err) {
-    next(err);
-  }
+const getReview = async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return R.badRequest(res, "Invalid id");
+  const review = await quizService.getReview(id);
+  // Same answer for "missing" and "not yours", so ids cannot be probed.
+  if (!review || !(await canAccessStudent(req.user, review.student_id)))
+    return R.notFound(res, "No review is available for this quiz.");
+  return R.ok(res, review);
+};
+
+const getAttempts = async (req, res) => {
+  const studentId = Number(req.params.id);
+  await quizService.finishExpired(studentId);
+  const result = await InterviewModel.getAttemptsByStudent(studentId);
+  return R.ok(res, result.rows);
 };
 
 // ── Feedback ──────────────────────────────────────────────────────────────────
@@ -208,7 +205,13 @@ const updateProfile = async (req, res, next) => {
 module.exports = {
   getQuestions,
   createQuestion,
-  saveAttempt,
+  updateQuestion,
+  deleteQuestion,
+  getQuizzes,
+  startQuiz,
+  saveAnswers,
+  submitQuiz,
+  getReview,
   getAttempts,
   getFeedback,
   saveFeedback,

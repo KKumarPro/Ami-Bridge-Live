@@ -71,7 +71,7 @@ The platform supports **three distinct user roles**:
 
 **Core Functionality:**
 
-- **Company-Based Questions** – Database of interview questions from major companies
+- **Company Quizzes** – Timed quizzes from a bank of original questions, scored on the server, with explanations afterwards
 - **Attempt Tracking** – Record and store interview practice attempts
 - **Score Management** – Track total scores and max possible scores
 - **Feedback System** – Mentors provide interview-specific feedback
@@ -230,6 +230,8 @@ Jane Smith,jane@example.com,pass456,
 
 ```
 src/
+├── data/
+│   └── questions.js (Starting question bank)
 ├── config/
 │   ├── env.js (Environment variables)
 │   ├── db.js (PostgreSQL connection)
@@ -311,8 +313,12 @@ src/
 
 ### **Interview Routes** (`/api/`)
 
-- `GET /questions/:companyId` – Get company questions
-- `POST /attempts` – Save interview attempt
+- `GET /quizzes` – Every company's quiz and the student's record
+- `POST /quizzes/:companyId/start` – Start a quiz, or resume the open one
+- `PUT /quiz-sessions/:id` – Save answers
+- `POST /quiz-sessions/:id/submit` – Score the quiz
+- `GET /attempts/:id/review` – Answers and explanations of a finished quiz
+- `GET /questions/:companyId`, `POST /questions`, `PUT` and `DELETE /questions/:id` – Question bank (admin). `shared` as the company means questions for every company
 - `GET /student/:id/attempts` – Get student attempts
 - `GET /student/:id/feedback` – Get feedback for student
 - `POST /feedback` – Save mentor feedback

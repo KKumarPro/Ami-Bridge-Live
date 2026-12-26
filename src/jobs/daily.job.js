@@ -10,6 +10,7 @@ const logger = require("../utils/logger");
 const cleanUp = async () => {
   await pool.query("DELETE FROM rate_limits WHERE reset_at <= NOW()");
   await pool.query("DELETE FROM idempotency_keys WHERE created_at < NOW() - INTERVAL '1 day'");
+  await pool.query("DELETE FROM quiz_sessions WHERE expires_at < NOW() - INTERVAL '7 days'");
   await pool.query("DELETE FROM latency_buckets WHERE hour < NOW() - INTERVAL '30 days'");
 };
 

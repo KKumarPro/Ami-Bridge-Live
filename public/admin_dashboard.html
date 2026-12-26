@@ -998,7 +998,7 @@
         <div
           class="modal-header shrink-0"
         >
-          <h3 class="font-bold text-lg text-slate-800">Add Question to Bank</h3>
+          <h3 id="question-modal-title" class="font-bold text-lg text-slate-800">Add Question to Bank</h3>
           <button
             onclick="closeModal('question-modal')"
             class="text-fg-mute hover:text-danger transition"
@@ -1024,6 +1024,21 @@
               <!-- Populated by openQuestionModal() -->
             </select>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="modal-q-topic" class="block text-sm font-semibold text-slate-700 mb-1">Topic</label>
+              <input id="modal-q-topic" type="text" list="modal-q-topics" maxlength="100" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-primary outline-none" />
+              <datalist id="modal-q-topics"></datalist>
+            </div>
+            <div>
+              <label for="modal-q-difficulty" class="block text-sm font-semibold text-slate-700 mb-1">Difficulty</label>
+              <select id="modal-q-difficulty" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-primary outline-none">
+                <option>Easy</option>
+                <option>Medium</option>
+                <option>Hard</option>
+              </select>
+            </div>
+          </div>
           <div>
             <label class="block text-sm font-semibold text-slate-700 mb-1"
               >Question Text</label
@@ -1033,6 +1048,10 @@
               class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-primary outline-none h-20"
               required
             ></textarea>
+          </div>
+          <div>
+            <label for="modal-q-code" class="block text-sm font-semibold text-slate-700 mb-1">Code (optional)</label>
+            <textarea id="modal-q-code" maxlength="4000" spellcheck="false" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-primary outline-none h-20" style="font-family:var(--font-mono);font-size:13px;white-space:pre;"></textarea>
           </div>
           <div class="space-y-2">
             <label class="block text-sm font-semibold text-slate-700"
@@ -1062,6 +1081,7 @@
                 id="modal-q-opt-c"
                 type="text"
                 class="w-full px-3 py-1.5 border border-slate-300 rounded focus:border-primary outline-none"
+                required
               />
             </div>
             <div class="flex items-center gap-2">
@@ -1070,6 +1090,7 @@
                 id="modal-q-opt-d"
                 type="text"
                 class="w-full px-3 py-1.5 border border-slate-300 rounded focus:border-primary outline-none"
+                required
               />
             </div>
           </div>
@@ -1086,6 +1107,10 @@
               <option value="2">Option C</option>
               <option value="3">Option D</option>
             </select>
+          </div>
+          <div>
+            <label for="modal-q-explanation" class="block text-sm font-semibold text-slate-700 mb-1">Explanation, shown after the quiz</label>
+            <textarea id="modal-q-explanation" maxlength="2000" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-primary outline-none h-20"></textarea>
           </div>
           <div class="pt-4 flex justify-end gap-3 shrink-0">
             <button
@@ -1118,7 +1143,7 @@
         stats: { students: 0, mentors: 0, admins: 0, companies: 0, attempts: 0, unassigned_students: 0, attempts_by_day: [] },
         people: { mentors: [], students: [] },
         companies: [],
-        questions: {},
+        questions: [],
       };
 
       const safeText = (val, fallback = "N/A") => {
@@ -1461,6 +1486,9 @@
             qCompanyFilter.innerHTML += `<option value="${c.company_id}">${escapeHtml(c.company_name)}</option>`;
             modalQCompany.innerHTML += `<option value="${c.company_id}">${escapeHtml(c.company_name)}</option>`;
           });
+          for (const select of [qCompanyFilter, modalQCompany]) {
+            select.innerHTML += '<option value="shared">All companies (shared questions)</option>';
+          }
           qCompanyFilter.value = String(state.companies[0].company_id);
           modalQCompany.value = String(state.companies[0].company_id);
         }
@@ -1497,42 +1525,42 @@
         document.getElementById("modal-q-company").value = companyId;
 
         try {
-          // Fetch real questions for this company
           const res = await fetch(`${API_BASE}/api/questions/${companyId}`);
-          let qList = [];
-          if (res.ok) {
-            qList = await res.json();
-          }
-
-          list.innerHTML = "";
+          if (!res.ok) throw new Error(`Request failed (${res.status})`);
+          const qList = await res.json();
+          // Another company was chosen while this one was loading
+          if (document.getElementById("q-company-filter").value !== companyId) return;
+          state.questions = qList;
+          document.getElementById("modal-q-topics").innerHTML = [...new Set(qList.map((q) => q.topic).filter(Boolean))]
+            .map((topic) => `<option value="${escapeHtml(topic)}"></option>`).join("");
 
           if (qList.length === 0) {
             list.innerHTML =
-              '<div class="text-center py-8 text-slate-500 italic">No questions found for this company in the database. Click "Add Question" to build the bank.</div>';
+              '<div class="text-center py-8 text-slate-500 italic">No questions here yet. Click "Add Question" to add one. Until a company has 10 of its own, its quiz is filled with shared questions.</div>';
             return;
           }
 
-          qList.forEach((q, index) => {
-            // Map integer answer back to letter for admin display (0=A, 1=B, etc)
-            const answerLetter = String.fromCharCode(
-              65 + parseInt(q.correct_answer),
-            );
-
-            list.innerHTML += `
-                    <div class="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition">
-                        <div class="flex justify-between items-start gap-4">
-                            <div>
-                                <span class="text-sm font-bold text-slate-400 mr-2">Q${index + 1}.</span>
-                                <span class="font-medium text-slate-800">${escapeHtml(q.question_text)}</span>
-                                <div class="mt-2 text-sm text-green-600 font-semibold"><i class="fas fa-check-circle mr-1"></i> Correct Answer: Option ${answerLetter}</div>
-                            </div>
-                            <div class="flex gap-2 text-slate-400 shrink-0">
-                                <button class="hover:text-danger transition" onclick="deleteItem('question')"><i class="fas fa-trash"></i></button>
-                            </div>
-                        </div>
-                    </div>
-                `;
-          });
+          list.innerHTML = qList.map((q, index) => {
+            const options = [q.option_a, q.option_b, q.option_c, q.option_d];
+            return `
+              <div class="border border-slate-200 rounded-lg p-4">
+                <div class="flex justify-between items-start gap-4">
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-bold text-slate-400 mb-1">Q${index + 1} · ${escapeHtml(q.topic || "General")}${q.difficulty ? " · " + escapeHtml(q.difficulty) : ""}</p>
+                    <p class="font-medium text-slate-800" style="white-space:pre-line;overflow-wrap:anywhere;">${escapeHtml(q.question_text)}</p>
+                    ${q.code ? `<pre style="margin-top:8px;padding:10px 12px;border-radius:8px;background:#0b1020;color:#dbe4ff;font:12.5px/1.6 var(--font-mono);overflow-x:auto;">${escapeHtml(q.code)}</pre>` : ""}
+                    <ol class="mt-2 text-sm" style="color:var(--fg-soft);">${options.map((option, i) => String(i) === q.correct_answer
+                      ? `<li class="text-green-600 font-semibold">${"ABCD"[i]}. ${escapeHtml(option)} <i class="fas fa-check-circle" aria-label="Correct answer"></i></li>`
+                      : `<li>${"ABCD"[i]}. ${escapeHtml(option)}</li>`).join("")}</ol>
+                    ${q.explanation ? `<p class="mt-2 text-sm" style="color:var(--fg-mute);">${escapeHtml(q.explanation)}</p>` : ""}
+                  </div>
+                  <div class="flex gap-2 text-slate-400 shrink-0">
+                    <button type="button" class="p-2 hover:text-primary transition" aria-label="Edit question ${index + 1}" onclick="openQuestionModal(${Number(q.question_id)})"><i class="fas fa-edit"></i></button>
+                    <button type="button" class="p-2 hover:text-danger transition" aria-label="Delete question ${index + 1}" onclick="deleteQuestion(${Number(q.question_id)})"><i class="fas fa-trash"></i></button>
+                  </div>
+                </div>
+              </div>`;
+          }).join("");
         } catch (e) {
           console.error(e);
           list.innerHTML =
@@ -1700,82 +1728,61 @@
         }
       }
 
-      // Populate company dropdown and open the question modal
-      function openQuestionModal() {
-        // The company dropdown is already populated by the question bank loader.
-        // Just sync the pre-selected value to match the active filter.
-        const sel = document.getElementById("modal-q-company");
-        const activeFilter = document.getElementById("q-company-filter");
-        if (activeFilter && activeFilter.value && sel.options.length > 0) {
-          sel.value = activeFilter.value;
-        }
-        // Clear all input fields from any previous use
-        ["modal-q-text","modal-q-opt-a","modal-q-opt-b","modal-q-opt-c","modal-q-opt-d"].forEach(id => {
-          const el = document.getElementById(id);
-          if (el) el.value = "";
-        });
-        const ans = document.getElementById("modal-q-answer");
-        if (ans) ans.value = "0";
+      const QUESTION_FIELDS = {
+        topic: "modal-q-topic", difficulty: "modal-q-difficulty", question_text: "modal-q-text", code: "modal-q-code",
+        option_a: "modal-q-opt-a", option_b: "modal-q-opt-b", option_c: "modal-q-opt-c", option_d: "modal-q-opt-d",
+        correct_answer: "modal-q-answer", explanation: "modal-q-explanation",
+      };
+      let editedQuestionId = null;
+
+      /** Without an id: a new question. */
+      function openQuestionModal(questionId = null) {
+        const question = questionId ? state.questions.find((q) => q.question_id === questionId) : null;
+        editedQuestionId = question ? questionId : null;
+        const values = question || { difficulty: "Medium", correct_answer: "0" };
+        for (const [name, id] of Object.entries(QUESTION_FIELDS)) document.getElementById(id).value = values[name] ?? "";
+        document.getElementById("modal-q-company").value = document.getElementById("q-company-filter").value;
+        document.getElementById("question-modal-title").innerText = question ? "Edit Question" : "Add Question to Bank";
+        document.getElementById("q-submit-btn").innerText = question ? "Save Changes" : "Add Question";
         openModal("question-modal");
       }
 
       async function submitQuestion() {
-        const companyId = document.getElementById("modal-q-company").value;
-        const questionText = document.getElementById("modal-q-text").value.trim();
-        const optA = document.getElementById("modal-q-opt-a").value.trim();
-        const optB = document.getElementById("modal-q-opt-b").value.trim();
-        const optC = document.getElementById("modal-q-opt-c").value.trim();
-        const optD = document.getElementById("modal-q-opt-d").value.trim();
-        const correctAnswer = parseInt(document.getElementById("modal-q-answer").value, 10);
-
-        if (!companyId) { showToast("Please select a company.", "error"); return; }
-        if (!questionText) { showToast("Question text is required.", "error"); return; }
-        if (!optA || !optB) { showToast("At least options A and B are required.", "error"); return; }
-
-        // Use the real DB column names: option_a/b/c/d + correct_answer
-        const payload = {
-          company_id: Number(companyId),
-          question_text: questionText,
-          option_a: optA,
-          option_b: optB,
-          option_c: optC || null,
-          option_d: optD || null,
-          correct_answer: correctAnswer,
-        };
+        const payload = { company_id: document.getElementById("modal-q-company").value };
+        for (const [name, id] of Object.entries(QUESTION_FIELDS)) payload[name] = document.getElementById(id).value;
 
         const btn = document.getElementById("q-submit-btn");
+        const label = btn.innerText;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-
         try {
-          const res = await fetch(`${API_BASE}/api/questions`, {
-            method: "POST",
+          const res = await fetch(`${API_BASE}/api/questions${editedQuestionId ? "/" + editedQuestionId : ""}`, {
+            method: editedQuestionId ? "PUT" : "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
           });
-
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || `Server error ${res.status}`);
-          }
-
-          const saved = await res.json();
-          // Add to local state so it appears immediately without a full reload
-          if (!state.questions) state.questions = {};
-          if (!state.questions[companyId]) state.questions[companyId] = [];
-          state.questions[companyId].unshift(saved);
-
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Please try again.");
           closeModal("question-modal");
-          showToast("Question added to the bank!", "success");
-          const cName = state.companies?.find(c => c.company_id == companyId)?.company_name || "company";
-          addNotification("New question added for " + cName, "success", "Question Bank Updated");
-          // Re-render question list for the current company
-          if (typeof renderQuestions === "function") renderQuestions();
+          showToast(editedQuestionId ? "Question updated." : "Question added to the bank.", "success");
+          document.getElementById("q-company-filter").value = payload.company_id;
+          renderQuestions();
         } catch (err) {
-          showToast("Failed to save: " + err.message, "error");
+          showToast("The question was not saved. " + err.message, "error");
         } finally {
           btn.disabled = false;
-          btn.innerHTML = "Add Question";
+          btn.innerText = label;
+        }
+      }
+
+      async function deleteQuestion(questionId) {
+        if (!confirm("Remove this question from future quizzes? Students still see it in the results of quizzes they already took.")) return;
+        try {
+          const res = await fetch(`${API_BASE}/api/questions/${questionId}`, { method: "DELETE" });
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Please try again.");
+          showToast("Question removed.", "success");
+          renderQuestions();
+        } catch (err) {
+          showToast("The question was not removed. " + err.message, "error");
         }
       }
 

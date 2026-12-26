@@ -3,25 +3,40 @@
 const { pool } = require("../config/db");
 
 const InterviewModel = {
-  getQuestionsByCompany: (companyId) =>
-    pool.query("SELECT * FROM interview_questions WHERE company_id = $1 ORDER BY question_id", [
-      companyId,
-    ]),
-
-  createQuestion: (company_id, question_text, option_a, option_b, option_c, option_d, correct_answer) =>
+  /** companyId null means the shared questions. */
+  getQuestions: (companyId) =>
     pool.query(
-      `INSERT INTO interview_questions
-         (company_id, question_text, option_a, option_b, option_c, option_d, correct_answer)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING *`,
-      [company_id, question_text, option_a, option_b, option_c, option_d, correct_answer],
+      `SELECT question_id, company_id, topic, difficulty, question_text, code,
+              option_a, option_b, option_c, option_d, correct_answer, explanation
+       FROM interview_questions
+       WHERE is_active AND company_id IS NOT DISTINCT FROM $1
+       ORDER BY topic NULLS LAST, question_id`,
+      [companyId],
     ),
 
-  saveAttempt: (student_id, company_id, total_score, max_score) =>
+  createQuestion: (q) =>
     pool.query(
-      `INSERT INTO student_attempts (student_id, company_id, total_score, max_score)
-       VALUES ($1, $2, $3, $4) RETURNING *`,
-      [student_id, company_id, total_score, max_score],
+      `INSERT INTO interview_questions
+         (company_id, topic, difficulty, question_text, code, option_a, option_b, option_c, option_d, correct_answer, explanation)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING *`,
+      [q.company_id, q.topic, q.difficulty, q.question_text, q.code, ...q.options, q.correct_answer, q.explanation],
+    ),
+
+  updateQuestion: (questionId, q) =>
+    pool.query(
+      `UPDATE interview_questions
+       SET company_id = $2, topic = $3, difficulty = $4, question_text = $5, code = $6,
+           option_a = $7, option_b = $8, option_c = $9, option_d = $10, correct_answer = $11, explanation = $12
+       WHERE question_id = $1 AND is_active
+       RETURNING *`,
+      [questionId, q.company_id, q.topic, q.difficulty, q.question_text, q.code, ...q.options, q.correct_answer, q.explanation],
+    ),
+
+  retireQuestion: (questionId) =>
+    pool.query(
+      "UPDATE interview_questions SET is_active = FALSE WHERE question_id = $1 AND is_active RETURNING question_id",
+      [questionId],
     ),
 
   getAttemptsByStudent: (studentId) =>

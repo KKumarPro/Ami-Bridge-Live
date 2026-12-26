@@ -32,7 +32,7 @@ test("users: paging, search and role filter", async () => {
 });
 
 test("admin summary, people and assignments", async () => {
-  await call("POST", "/api/attempts", { as: student, body: { company_id: 1, total_score: 1, max_score: 2 } });
+  await sql("INSERT INTO student_attempts (student_id, company_id, total_score, max_score) VALUES (4, 1, 1, 2)");
   const summary = (await call("GET", "/api/admin/summary", { as: admin })).data;
   assert.deepEqual([summary.students, summary.mentors, summary.admins, summary.unassigned_students], [2, 2, 1, 1]);
   assert.equal(summary.attempts_by_day.length, 7);
@@ -85,9 +85,9 @@ test("bulk register: batched, linked to mentors, bad rows reported", async () =>
 });
 
 test("a repeated submission with the same key is saved once", async () => {
-  const post = (key, body = { company_id: 1, total_score: 1, max_score: 2 }, as = student) =>
-    call("POST", "/api/attempts", { as, body, headers: { "Idempotency-Key": key } });
-  const count = async () => (await sql("SELECT COUNT(*)::int AS n FROM student_attempts"))[0].n;
+  const valid = { mentor_id: 2, student_id: 4, feedback_text: "Well done" };
+  const post = (key, body = valid, as = mentor) => call("POST", "/api/feedback", { as, body, headers: { "Idempotency-Key": key } });
+  const count = async () => (await sql("SELECT COUNT(*)::int AS n FROM mentor_feedback"))[0].n;
   const start = await count();
   const both = await Promise.all([post("double-click-1"), post("double-click-1")]);
   assert.ok(both.every((r) => [201, 409].includes(r.status)));
@@ -98,7 +98,7 @@ test("a repeated submission with the same key is saved once", async () => {
   assert.equal((await post("double-click-2")).status, 201);
   assert.equal(await count(), start + 2);
   // A failed request can be sent again with the same key
-  assert.equal((await post("fails-first", { company_id: 1 })).status, 500);
+  assert.equal((await post("fails-first", { student_id: 4 })).status, 400);
   assert.equal((await post("fails-first")).status, 201);
 });
 
