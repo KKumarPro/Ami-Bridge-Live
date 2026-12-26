@@ -1,7 +1,7 @@
 "use strict";
 
 const resumeService = require("../services/resume.service");
-const InterviewModel = require("../models/interview.model");
+const { parsePage } = require("../utils/pagination");
 const R = require("../utils/response");
 
 // ── Student ──────────────────────────────────────────────────────────────────
@@ -25,16 +25,6 @@ const upload = async (req, res, next) => {
 
     return R.created(res, resume);
   } catch (err) {
-    // Kept for backward compatibility if service throws domain-specific errors
-    if (err.code === "NOT_A_RESUME") {
-      return res.status(422).json({
-        error: "NOT_A_RESUME",
-        message:
-          err.message ||
-          "The uploaded document does not appear to be a resume or CV. Please upload a valid resume.",
-      });
-    }
-
     if (err.status) return res.status(err.status).json({ error: err.message });
     next(err);
   }
@@ -81,21 +71,9 @@ const remove = async (req, res, next) => {
 
 const analyze = async (req, res, next) => {
   try {
-    const analysis = await resumeService.analyzeResumeAI(
-      req.params.resumeId,
-      req.body?.target_role,
-    );
-    return R.ok(res, analysis);
+    const job = await resumeService.requestAnalysis(req.params.resumeId, req.body?.target_role);
+    return res.status(202).json(job);
   } catch (err) {
-    // NOT_A_RESUME: Gemini confirmed the uploaded PDF is not a resume
-    if (err.code === "NOT_A_RESUME") {
-      return res.status(422).json({
-        error: "NOT_A_RESUME",
-        message:
-          err.message ||
-          "The uploaded document does not appear to be a resume or CV.",
-      });
-    }
     if (err.status) return res.status(err.status).json({ error: err.message });
     next(err);
   }
@@ -127,28 +105,13 @@ const mentorAISuggest = async (req, res, next) => {
   }
 };
 
-const mentorOCR = async (req, res, next) => {
-  try {
-    const studentsResult = await InterviewModel.getAssignedStudents(
-      req.params.id,
-    );
-    const data = await resumeService.getOCRForMentor(studentsResult.rows);
-    return R.ok(res, data);
-  } catch (err) {
-    next(err);
-  }
-};
+const mentorOCR = async (req, res) =>
+  R.ok(res, await resumeService.getAnalysedResumes(Number(req.params.id), parsePage(req.query)));
 
 // ── Admin ────────────────────────────────────────────────────────────────────
 
-const adminOCR = async (req, res, next) => {
-  try {
-    const data = await resumeService.getOCRForAdmin();
-    return R.ok(res, data);
-  } catch (err) {
-    next(err);
-  }
-};
+const adminOCR = async (req, res) =>
+  R.ok(res, await resumeService.getAnalysedResumes(null, parsePage(req.query)));
 
 module.exports = {
   upload,

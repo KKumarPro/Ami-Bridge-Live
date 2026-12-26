@@ -19,143 +19,37 @@ const BADGES = {
   INTERVIEW_READY: 12, // Mentor assigned
 };
 
-/**
- * Auto-award badges based on resume score
- */
-const awardResumeScoreBadges = async (userId, score) => {
+/** Awards badges the user does not have yet. Never fails the action that earned them. */
+const award = async (userId, badgeIds) => {
+  if (!badgeIds.length) return;
   try {
-    const awarded = [];
-
-    if (score >= 50) {
-      const exists = await BadgeModel.checkBadgeExists(
-        userId,
-        BADGES.RESUME_SCORE_50,
-      );
-      if (exists.rows.length === 0) {
-        await BadgeModel.awardBadge(userId, BADGES.RESUME_SCORE_50);
-        awarded.push({ id: BADGES.RESUME_SCORE_50, name: "Resume Score 50+" });
-        logger.info(`[Badge] Awarded RESUME_SCORE_50 to user ${userId}`);
-      }
-    }
-
-    if (score >= 75) {
-      const exists = await BadgeModel.checkBadgeExists(
-        userId,
-        BADGES.RESUME_SCORE_75,
-      );
-      if (exists.rows.length === 0) {
-        await BadgeModel.awardBadge(userId, BADGES.RESUME_SCORE_75);
-        awarded.push({ id: BADGES.RESUME_SCORE_75, name: "Resume Score 75+" });
-        logger.info(`[Badge] Awarded RESUME_SCORE_75 to user ${userId}`);
-      }
-    }
-
-    if (score >= 90) {
-      const exists = await BadgeModel.checkBadgeExists(
-        userId,
-        BADGES.RESUME_SCORE_90,
-      );
-      if (exists.rows.length === 0) {
-        await BadgeModel.awardBadge(userId, BADGES.RESUME_SCORE_90);
-        awarded.push({ id: BADGES.RESUME_SCORE_90, name: "Resume Score 90+" });
-        logger.info(`[Badge] Awarded RESUME_SCORE_90 to user ${userId}`);
-      }
-    }
-
-    return awarded;
+    await BadgeModel.awardBadges(userId, badgeIds);
   } catch (err) {
-    logger.error(`[Badge] Resume score awards failed: ${err.message}`);
-    return [];
+    logger.error("[Badge] Award failed:", err.message);
   }
 };
 
-/**
- * Auto-award badges on quiz attempt
- */
-const awardQuizBadges = async (userId, totalAttempts) => {
-  try {
-    const awarded = [];
+const awardResumeUploaded = (userId) => award(userId, [BADGES.RESUME_UPLOADED]);
 
-    if (totalAttempts === 1) {
-      const exists = await BadgeModel.checkBadgeExists(
-        userId,
-        BADGES.QUIZ_STARTER,
-      );
-      if (exists.rows.length === 0) {
-        await BadgeModel.awardBadge(userId, BADGES.QUIZ_STARTER);
-        awarded.push({ id: BADGES.QUIZ_STARTER, name: "Quiz Starter" });
-        logger.info(`[Badge] Awarded QUIZ_STARTER to user ${userId}`);
-      }
-    }
+const awardResumeScoreBadges = (userId, score) =>
+  award(userId, [
+    ...(score >= 50 ? [BADGES.RESUME_SCORE_50] : []),
+    ...(score >= 75 ? [BADGES.RESUME_SCORE_75] : []),
+    ...(score >= 90 ? [BADGES.RESUME_SCORE_90] : []),
+  ]);
 
-    if (totalAttempts === 5) {
-      const exists = await BadgeModel.checkBadgeExists(
-        userId,
-        BADGES.QUIZ_5_ATTEMPTS,
-      );
-      if (exists.rows.length === 0) {
-        await BadgeModel.awardBadge(userId, BADGES.QUIZ_5_ATTEMPTS);
-        awarded.push({ id: BADGES.QUIZ_5_ATTEMPTS, name: "5 Attempts Done" });
-        logger.info(`[Badge] Awarded QUIZ_5_ATTEMPTS to user ${userId}`);
-      }
-    }
+const awardQuizBadges = (userId, attempts) =>
+  award(userId, [
+    ...(attempts >= 1 ? [BADGES.QUIZ_STARTER] : []),
+    ...(attempts >= 5 ? [BADGES.QUIZ_5_ATTEMPTS] : []),
+    ...(attempts >= 10 ? [BADGES.QUIZ_10_ATTEMPTS] : []),
+  ]);
 
-    if (totalAttempts === 10) {
-      const exists = await BadgeModel.checkBadgeExists(
-        userId,
-        BADGES.QUIZ_10_ATTEMPTS,
-      );
-      if (exists.rows.length === 0) {
-        await BadgeModel.awardBadge(userId, BADGES.QUIZ_10_ATTEMPTS);
-        awarded.push({ id: BADGES.QUIZ_10_ATTEMPTS, name: "10 Attempts Done" });
-        logger.info(`[Badge] Awarded QUIZ_10_ATTEMPTS to user ${userId}`);
-      }
-    }
-
-    return awarded;
-  } catch (err) {
-    logger.error(`[Badge] Quiz awards failed: ${err.message}`);
-    return [];
-  }
-};
-
-/**
- * Auto-award streak badges
- */
-const awardStreakBadges = async (userId, currentStreak) => {
-  try {
-    const awarded = [];
-
-    if (currentStreak === 7) {
-      const exists = await BadgeModel.checkBadgeExists(
-        userId,
-        BADGES.CONSISTENCY_7,
-      );
-      if (exists.rows.length === 0) {
-        await BadgeModel.awardBadge(userId, BADGES.CONSISTENCY_7);
-        awarded.push({ id: BADGES.CONSISTENCY_7, name: "7-Day Streak" });
-        logger.info(`[Badge] Awarded CONSISTENCY_7 to user ${userId}`);
-      }
-    }
-
-    if (currentStreak === 30) {
-      const exists = await BadgeModel.checkBadgeExists(
-        userId,
-        BADGES.CONSISTENCY_30,
-      );
-      if (exists.rows.length === 0) {
-        await BadgeModel.awardBadge(userId, BADGES.CONSISTENCY_30);
-        awarded.push({ id: BADGES.CONSISTENCY_30, name: "30-Day Streak" });
-        logger.info(`[Badge] Awarded CONSISTENCY_30 to user ${userId}`);
-      }
-    }
-
-    return awarded;
-  } catch (err) {
-    logger.error(`[Badge] Streak awards failed: ${err.message}`);
-    return [];
-  }
-};
+const awardStreakBadges = (userId, streak) =>
+  award(userId, [
+    ...(streak >= 7 ? [BADGES.CONSISTENCY_7] : []),
+    ...(streak >= 30 ? [BADGES.CONSISTENCY_30] : []),
+  ]);
 
 /**
  * Get all earned badges for a user
@@ -174,6 +68,7 @@ const getCurrentBadge = async (userId) => {
 };
 
 module.exports = {
+  awardResumeUploaded,
   awardResumeScoreBadges,
   awardQuizBadges,
   awardStreakBadges,

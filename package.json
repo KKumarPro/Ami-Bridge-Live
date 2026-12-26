@@ -6,7 +6,10 @@
   "type": "commonjs",
   "scripts": {
     "dev": "node server.js",
-    "start": "cross-env NODE_ENV=production node server.js"
+    "start": "cross-env NODE_ENV=production node server.js",
+    "test": "node --test \"test/*.test.js\"",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js"
   },
   "keywords": [],
   "author": "",
@@ -14,18 +17,32 @@
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
     "@neondatabase/serverless": "^1.0.2",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/instrumentation-express": "^0.75.0",
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/instrumentation-pg": "^0.80.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
+    "@vercel/functions": "^4.0.8",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "cross-env": "^10.1.0",
-    "csv-parse": "^5.6.0",
+    "csv-parse": "^7.0.3",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
     "groq-sdk": "^0.9.0",
     "hash-wasm": "^4.13.0",
     "jsonwebtoken": "^9.0.3",
-    "multer": "^1.4.5-lts.1",
-    "nodemailer": "^9.0.3",
+    "multer": "^2.5.0",
+    "nodemailer": "^11.4.0",
     "pdf-parse": "^1.1.1",
     "pg": "^8.20.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

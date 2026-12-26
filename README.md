@@ -28,6 +28,7 @@ The platform supports **three distinct user roles**:
 
 - JWT session in an HttpOnly cookie
 - Argon2id password hashing (older bcrypt hashes upgrade at next login)
+- Public signup creates student accounts only; admins create mentors and admins
 - Role-based access control
 - Bulk CSV registration for students
 
@@ -49,7 +50,7 @@ The platform supports **three distinct user roles**:
 - **OCR Processing** – Extracts text from scanned PDFs using Gemini vision capabilities
 - **Resume Scoring** – Analyzes resume quality, structure, and content
 - **AI Feedback** – Provides personalized improvement suggestions
-- **Background Job Processing** – Automatic analysis job runs every 5 minutes for pending resumes
+- **Background Job Processing** – Analysis runs from a database queue, so pages never wait for the AI
 
 **Mentor Features:**
 
@@ -232,7 +233,7 @@ src/
 ├── config/
 │   ├── env.js (Environment variables)
 │   ├── db.js (PostgreSQL connection)
-│   └── ai.js (AI service configuration)
+│   └── migrations.js (Database schema, versioned)
 ├── controllers/
 │   ├── auth.controller.js (Login, signup, JWT)
 │   ├── resume.controller.js (Resume CRUD + AI)
@@ -259,7 +260,7 @@ src/
 │   ├── resume.model.js (Resume queries)
 │   └── interview.model.js (Interview queries)
 ├── jobs/
-│   └── resumeAnalysis.job.js (Background job for AI analysis)
+│   └── daily.job.js (Clean-up, slow endpoint alerts, waiting analyses)
 ├── utils/
 │   ├── response.js (Standardized API responses)
 │   └── logger.js (Logging utility)
@@ -291,9 +292,10 @@ src/
 
 ### **Authentication Routes** (`/api/auth`)
 
-- `POST /login` – User login
-- `POST /signup` – User registration
-- `POST /refresh` – Refresh JWT token
+- `POST /register` – Student sign-up
+- `POST /login`, `POST /logout`
+- `POST /verify-email`, `POST /resend-verification`
+- `POST /forgot-password`, `POST /reset-password`
 
 ### **Resume Routes** (`/api/`)
 
@@ -301,8 +303,8 @@ src/
 - `GET /student/:id/resumes` – List student resumes
 - `GET /resume/:resumeId/view` – Download resume file
 - `DELETE /resume/:resumeId` – Delete resume
-- `POST /resume/:resumeId/analyze` – Trigger AI analysis (10/min limit)
-- `GET /resume/:resumeId/ai-feedback` – Get AI suggestions
+- `POST /resume/:resumeId/analyze` – Queue AI analysis, answers 202 (10/min limit)
+- `GET /resume/:resumeId/ai-feedback` – Analysis status and result
 - `POST /resume/:resumeId/mentor-ai-suggest` – Get mentor AI suggestions (20/min)
 - `GET /mentor/:id/resumes-ocr` – Mentor OCR data
 - `GET /admin/resumes-ocr` – Admin OCR data
@@ -311,15 +313,26 @@ src/
 
 - `GET /questions/:companyId` – Get company questions
 - `POST /attempts` – Save interview attempt
-- `GET /attempts/:studentId` – Get student attempts
-- `GET /feedback/:studentId` – Get feedback for student
+- `GET /student/:id/attempts` – Get student attempts
+- `GET /student/:id/feedback` – Get feedback for student
 - `POST /feedback` – Save mentor feedback
-- `GET /assigned-students/:mentorId` – Get mentor's students
-- `GET /admin/users` – All users (admin)
-- `GET /admin/assignments` – All assignments (admin)
+- `GET /mentor/:id/overview` – A mentor's students, resumes and feedback
+- `GET /admin/summary`, `GET /admin/people` – Counts, and names for dropdowns (admin)
+- `GET /admin/users` – Users, with `search` and `role` (admin)
+- `GET /admin/assignments` – Assignments (admin)
 - `POST /admin/assignments` – Create assignment (admin)
 - `DELETE /admin/assignments/:id` – Delete assignment (admin)
 - `POST /admin/bulk-register` – CSV bulk import (admin)
+
+---
+
+### **System Routes** (`/api/`)
+
+- `GET /health` – 200 when the database and its schema are ready, otherwise 503
+- `GET /cron/daily` – Daily job, called by Vercel with `CRON_SECRET`
+- `GET /admin/latency` – 95th percentile response time per endpoint (admin)
+
+Users, assignments, internships and analysed resumes come in pages: send `page` and `pageSize` (at most 100) and get `{ items, total, page, pageSize }`. A `POST` with an `Idempotency-Key` header can be repeated safely.
 
 ---
 
@@ -406,13 +419,13 @@ src/
 
 ## 🚀 **Key Technical Features**
 
-1. **Background Job Processing** – Resume analysis runs automatically every 5 minutes
+1. **Background Job Processing** – Resume analysis runs from a queue that several servers can share
 2. **Rate Limiting** – API endpoints protected with customizable rate limits
 3. **Error Handling** – Centralized error middleware with specific error codes
 4. **Input Validation** – CSV and file format validation
 5. **AI Integration** – Dual AI service (Gemini for vision, Groq for text)
 6. **JWT Security** – Secure token-based authentication
-7. **Database Migrations** – Auto-run on server startup
+7. **Database Migrations** – Applied once per schema version, on the first request after a deployment
 8. **Serverless Ready** – Optimized for Vercel deployment
 9. **CORS Enabled** – Cross-origin request support
 10. **Response Standardization** – Consistent API response format
@@ -431,6 +444,18 @@ src/
   - `JWT_SECRET` (Session signing key, 24+ random characters; required in production)
   - `NODE_ENV` (production/development)
   - `PORT` (Optional, defaults to 5000)
+- **Email, daily job, cache and tracing settings:** see `.env.example`
+
+### **Running it**
+
+- `npm run dev` starts the site locally. It uses the database in `.env`.
+- `npm test` runs the tests against an in-memory database. GitHub runs them on every pull request.
+- `npm run backup` saves the whole database to `backups/` and keeps the newest 14. These files hold personal data: never commit or share them.
+- `npm run restore -- backups/<file>` restores into the **empty** database in `RESTORE_DATABASE_URL`. It never touches `DATABASE_URL`.
+
+### **After each deployment**
+
+`.github/workflows/deploy-check.yml` checks `/api/health` and puts the previous deployment back if it fails. In the GitHub repository settings, add the variable `SITE_URL` and the secret `VERCEL_TOKEN` (plus the variable `VERCEL_SCOPE` for a team). Without the token it only reports the failure.
 
 ---
 

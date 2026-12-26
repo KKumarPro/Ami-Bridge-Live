@@ -7,6 +7,7 @@ const { hashPassword, verifyPassword, needsRehash } = require("../utils/password
 const UserModel = require("../models/user.model");
 const streakService = require("./streak.service");
 const emailService = require("./email.service");
+const { runInBackground } = require("../utils/background");
 
 // Codes and reset links may only be shown in the browser on a developer's
 // machine. In production they must reach the account owner by email.
@@ -190,18 +191,22 @@ const forgotPassword = async (email, options = {}) => {
 
   await UserModel.setResetToken(email, hashResetToken(token), expiresAt);
 
-  const emailResult = await emailService.sendResetEmail({
-    to: user.email,
-    name: user.name,
-    token,
-    baseUrl: options.baseUrl,
-  });
+  const send = () =>
+    emailService.sendResetEmail({ to: user.email, name: user.name, token, baseUrl: options.baseUrl });
 
-  if (canExposeSecrets(emailResult)) {
-    return { sent: true, devMode: true, resetLink: emailResult.resetLink };
+  // Not awaited in production: the wait would reveal that the account exists.
+  if (env.NODE_ENV === "production") {
+    runInBackground("password reset email", async () => {
+      const emailResult = await send();
+      if (!emailResult.sent) logger.error("Password reset email was not sent. Check the SMTP settings.");
+    });
+    return { sent: true };
   }
-  if (!emailResult.sent) logger.error("Password reset email was not sent. Check the SMTP settings.");
-  return { sent: true };
+
+  const emailResult = await send();
+  return canExposeSecrets(emailResult)
+    ? { sent: true, devMode: true, resetLink: emailResult.resetLink }
+    : { sent: true };
 };
 
 const resetPassword = async (token, newPassword) => {

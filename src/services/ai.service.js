@@ -4,11 +4,33 @@ const Groq = require("groq-sdk");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const env = require("../config/env");
 const logger = require("../utils/logger");
+const { createBreaker } = require("../utils/circuitBreaker");
+
+// One analysis may try several models, but starts no new one after this long.
+const ANALYSIS_BUDGET_MS = 150_000;
+
+const breakers = { groq: createBreaker("Groq"), gemini: createBreaker("Gemini") };
+
+// Counts only trouble at the provider. A retired model or a rejected document
+// says nothing about whether the service is up.
+const isOutage = (err) => !err.status || err.status === 429 || err.status >= 500;
+const callProvider = async (breaker, fn) => {
+  const outcome = await breaker.run(async () => {
+    try {
+      return { value: await fn() };
+    } catch (error) {
+      if (isOutage(error)) throw error;
+      return { error };
+    }
+  });
+  if (outcome.error) throw outcome.error;
+  return outcome.value;
+};
 
 // ── Clients ───────────────────────────────────────────────────────────────────
 let _groq = null;
 function getGroq() {
-  if (!_groq) _groq = new Groq({ apiKey: env.GROQ_API_KEY });
+  if (!_groq) _groq = new Groq({ apiKey: env.GROQ_API_KEY, timeout: 25_000, maxRetries: 1 });
   return _groq;
 }
 
@@ -19,23 +41,18 @@ function getGemini() {
 }
 
 // ── Model lists ───────────────────────────────────────────────────────────────
+// Check https://console.groq.com/docs/models when all of these start failing: Groq retires models.
 const GROQ_MODELS = [
-  "llama-3.3-70b-versatile",
-  "llama-3.1-8b-instant",
-  "gemma2-9b-it",
-  "mixtral-8x7b-32768",
+  { model: "openai/gpt-oss-120b", reasoning_effort: "low" },
+  { model: "openai/gpt-oss-20b", reasoning_effort: "low" },
+  { model: "qwen/qwen3.8-27b" },
 ];
 
 // Free-tier Gemini models with PDF/vision support
 const GEMINI_MODELS = [
-  // Prefer current model families first
   "gemini-flash-latest",
   "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  // Legacy fallbacks for older projects/keys
-  "gemini-1.5-flash-latest",
-  "gemini-1.5-flash",
-  "gemini-1.5-pro",
+  "gemini-flash-lite-latest",
 ];
 
 // ── JSON extractor ────────────────────────────────────────────────────────────
@@ -267,40 +284,37 @@ function normalizeGeminiError(err) {
 }
 
 // ── METHOD 1: Groq — text-based PDFs ─────────────────────────────────────────
-async function analyzeWithGroq(resumeText, studentName, targetRole) {
+async function analyzeWithGroq(resumeText, studentName, targetRole, deadline) {
   const prompt = buildPrompt(
     studentName,
     resumeText.trim().substring(0, 12000),
     targetRole,
   );
 
-  for (const model of GROQ_MODELS) {
+  for (const options of GROQ_MODELS) {
+    if (Date.now() > deadline || breakers.groq.isOpen()) break;
     try {
-      logger.info(
-        `[AI] Groq → ${model} | ${resumeText.trim().length} chars | ${studentName}`,
-      );
-      const chat = await getGroq().chat.completions.create({
-        model,
+      const chat = await callProvider(breakers.groq, () => getGroq().chat.completions.create({
+        ...options,
         messages: [
           { role: "system", content: SYSTEM_MSG },
           { role: "user", content: prompt },
         ],
         temperature: 0.1,
-        max_tokens: 2000,
-      });
+        max_tokens: 4000, // includes the model's own reasoning
+      }));
       const raw = chat.choices[0]?.message?.content || "";
-      logger.info(`[AI] Groq raw (300): ${raw.substring(0, 300)}`);
       return validateParsed(extractJSON(raw));
     } catch (err) {
       if (err.code === "NOT_A_RESUME") throw err;
-      logger.warn(`[AI] Groq FAILED (${model}): ${err.message}`);
+      logger.warn(`[AI] Groq FAILED (${options.model}): ${err.message}`);
     }
   }
   return null; // all Groq models exhausted
 }
 
 // ── METHOD 2: Gemini — image/scanned PDFs ────────────────────────────────────
-async function analyzeWithGemini(pdfBase64, studentName, targetRole) {
+async function analyzeWithGemini(pdfBase64, studentName, targetRole, deadline) {
   if (!env.GEMINI_API_KEY) {
     logger.error(
       "[AI] GEMINI_API_KEY is not set in .env — image-based PDF analysis requires it. Get free key: https://aistudio.google.com/app/apikey",
@@ -313,22 +327,17 @@ async function analyzeWithGemini(pdfBase64, studentName, targetRole) {
   let lastGeminiError = null;
 
   for (const modelName of GEMINI_MODELS) {
+    if (lastGeminiError && (Date.now() > deadline || breakers.gemini.isOpen())) break;
     try {
-      const sizeMB = ((pdfBase64.length * 0.75) / 1048576).toFixed(2);
-      logger.info(
-        `[AI] Gemini → ${modelName} | ${sizeMB} MB PDF | ${studentName}`,
-      );
-
       const model = getGemini().getGenerativeModel({
         model: modelName,
         generationConfig: { temperature: 0.1 },
-      });
-      const result = await model.generateContent([
+      }, { timeout: 60_000 });
+      const result = await callProvider(breakers.gemini, () => model.generateContent([
         prompt,
         { inlineData: { mimeType: "application/pdf", data: pdfBase64 } },
-      ]);
+      ]));
       const raw = result.response.text();
-      logger.info(`[AI] Gemini raw (300): ${raw.substring(0, 300)}`);
       return validateParsed(extractJSON(raw));
     } catch (err) {
       if (err.code === "NOT_A_RESUME") throw err;
@@ -354,6 +363,7 @@ async function analyzeWithGemini(pdfBase64, studentName, targetRole) {
 // ── Main entry point ──────────────────────────────────────────────────────────
 const analyzeResume = async (resumeText, studentName, pdfBase64, targetRole) => {
   const normalizedRole = normalizeTargetRole(targetRole);
+  const deadline = Date.now() + ANALYSIS_BUDGET_MS;
 
   if (!env.GROQ_API_KEY && !env.GEMINI_API_KEY) return noKeyResponse();
 
@@ -362,11 +372,9 @@ const analyzeResume = async (resumeText, studentName, pdfBase64, targetRole) => 
   if (textIsUsable) {
     // ── Text-based PDF: try Groq first ────────────────────────────────────
     logger.info(`[AI] Text PDF (${resumeText.trim().length} chars) → Groq`);
-    const groqResult = await analyzeWithGroq(
-      resumeText,
-      studentName,
-      normalizedRole,
-    );
+    const groqResult = env.GROQ_API_KEY
+      ? await analyzeWithGroq(resumeText, studentName, normalizedRole, deadline)
+      : null;
     if (groqResult) return groqResult;
 
     // Groq failed on all models — fall back to Gemini with the text
@@ -377,6 +385,7 @@ const analyzeResume = async (resumeText, studentName, pdfBase64, targetRole) => 
           pdfBase64,
           studentName,
           normalizedRole,
+          deadline,
         );
         if (geminiResult) return geminiResult;
       } catch (gemErr) {
@@ -407,6 +416,7 @@ const analyzeResume = async (resumeText, studentName, pdfBase64, targetRole) => 
           pdfBase64,
           studentName,
           normalizedRole,
+          deadline,
         );
         if (geminiResult) return geminiResult;
       } catch (gemErr) {
@@ -420,30 +430,35 @@ const analyzeResume = async (resumeText, studentName, pdfBase64, targetRole) => 
     }
   }
 
-  logger.error(`[AI] All methods exhausted for: ${studentName}`);
+  logger.error("[AI] No provider could analyse this resume");
   return genericFeedback(studentName, null, normalizedRole);
 };
 
 // ── Mentor suggestion ─────────────────────────────────────────────────────────
-const generateMentorSuggestion = async (mentorName, studentName, focusArea) => {
+/** review is the saved analysis of the resume, or null when there is none yet. */
+const generateMentorSuggestion = async (mentorName, studentName, focusArea, review) => {
   const prompt =
     `Help mentor "${mentorName || "Mentor"}" write professional feedback for student "${studentName || "Student"}". ` +
     `Focus: ${focusArea || "overall resume quality and career readiness"}. ` +
-    `Write 3-5 sentences in first person as the mentor. No greetings or sign-offs.`;
+    `Write 3-5 sentences in first person as the mentor, as plain text. No greetings or sign-offs. ` +
+    (review
+      ? `Base it only on this review of the resume, and do not add facts that are not in it:\n${JSON.stringify(review)}`
+      : `You have not seen the resume, so do not claim anything about its content. Give general advice on the focus area.`);
 
   if (env.GROQ_API_KEY) {
-    for (const model of GROQ_MODELS) {
+    for (const options of GROQ_MODELS) {
+      if (breakers.groq.isOpen()) break;
       try {
-        const chat = await getGroq().chat.completions.create({
-          model,
+        const chat = await callProvider(breakers.groq, () => getGroq().chat.completions.create({
+          ...options,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.4,
-          max_tokens: 300,
-        });
+          max_tokens: 1000, // includes the model's own reasoning
+        }));
         const text = chat.choices[0]?.message?.content?.trim() || "";
         if (text) return text;
       } catch (err) {
-        logger.warn(`[AI] Mentor Groq FAILED (${model}): ${err.message}`);
+        logger.warn(`[AI] Mentor Groq FAILED (${options.model}): ${err.message}`);
       }
     }
   }
@@ -455,6 +470,7 @@ function noKeyResponse() {
   return {
     score: null,
     ats_score: null,
+    _generic: true,
     summary:
       "Neither GROQ_API_KEY nor GEMINI_API_KEY is set. Please add them to your .env file.",
     strengths: [],
@@ -472,7 +488,7 @@ function genericFeedback(studentName, reason, targetRole) {
     _generic: true,
     summary:
       reason ||
-      `AI analysis could not be completed for ${studentName || "this resume"}. Check your server terminal for the exact error.`,
+      `AI analysis could not be completed for ${studentName || "this resume"}. Please try again in a few minutes.`,
     strengths: [],
     improvements: [],
     keywords_missing: [],

@@ -3,6 +3,10 @@
 const nodemailer = require("nodemailer");
 const env = require("../config/env");
 const logger = require("../utils/logger");
+const { createBreaker } = require("../utils/circuitBreaker");
+
+const TIMEOUTS = { connectionTimeout: 8_000, greetingTimeout: 8_000, socketTimeout: 15_000 };
+const smtpBreaker = createBreaker("Email", { failures: 3 });
 
 let cachedTransporter = null;
 
@@ -14,11 +18,15 @@ const getTransporter = () => {
   if (cachedTransporter) return cachedTransporter;
 
   if (env.SMTP_URL) {
-    cachedTransporter = nodemailer.createTransport(env.SMTP_URL);
+    // nodemailer reads options for a URL transport from its query string
+    const url = new URL(env.SMTP_URL);
+    for (const [name, ms] of Object.entries(TIMEOUTS)) url.searchParams.set(name, String(ms));
+    cachedTransporter = nodemailer.createTransport(url.toString());
     return cachedTransporter;
   }
 
   cachedTransporter = nodemailer.createTransport({
+    ...TIMEOUTS,
     host: env.SMTP_HOST,
     port: Number(env.SMTP_PORT) || 587,
     secure: String(env.SMTP_SECURE).toLowerCase() === "true" || Number(env.SMTP_PORT) === 465,
@@ -145,13 +153,9 @@ const sendMail = async ({ to, subject, text, html }) => {
     return { sent: false, devMode: true };
   }
 
-  await transporter.sendMail({
-    from: getFromAddress(),
-    to,
-    subject,
-    text,
-    html,
-  });
+  await smtpBreaker.run(() =>
+    transporter.sendMail({ from: getFromAddress(), to, subject, text, html }),
+  );
 
   return { sent: true, devMode: false };
 };
@@ -188,7 +192,7 @@ const sendVerificationEmail = async ({ to, name, otp }) => {
   const message = buildVerificationEmail(name, otp);
   try {
     const result = await sendMail({ to, ...message });
-    logger.info(`Verification email sent via ${result.provider || "local"} to ${to}`);
+    if (result.sent) logger.info("Verification email sent");
     return result;
   } catch (err) {
     logger.warn("Verification email failed:", err.message);
@@ -198,6 +202,7 @@ const sendVerificationEmail = async ({ to, name, otp }) => {
 
 module.exports = {
   hasSmtpConfig,
+  sendMail,
   buildResetLink,
   sendWelcomeEmail,
   sendResetEmail,

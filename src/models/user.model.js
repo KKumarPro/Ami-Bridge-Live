@@ -34,11 +34,15 @@ const UserModel = {
       [name, email, hashedPassword, role]
     ),
 
-  getAll: () =>
+  /** One page of users. total counts every match, not just this page. */
+  getPage: ({ search, role, pageSize, offset }) =>
     pool.query(
-      `SELECT id, name, email, role, course, college, phone, city, email_verified,
-              verified_at, created_at
-       FROM users ORDER BY created_at DESC`
+      `SELECT id, name, email, role, email_verified, created_at, COUNT(*) OVER()::int AS total
+       FROM users
+       WHERE ($1 = '' OR strpos(lower(name), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0)
+         AND ($2 = '' OR role = $2)
+       ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4`,
+      [search, role, pageSize, offset]
     ),
 
   updateProfile: (id, name, course, college, phone, city) =>

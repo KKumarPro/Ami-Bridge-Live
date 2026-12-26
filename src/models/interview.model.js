@@ -4,7 +4,7 @@ const { pool } = require("../config/db");
 
 const InterviewModel = {
   getQuestionsByCompany: (companyId) =>
-    pool.query("SELECT * FROM interview_questions WHERE company_id = $1", [
+    pool.query("SELECT * FROM interview_questions WHERE company_id = $1 ORDER BY question_id", [
       companyId,
     ]),
 
@@ -34,6 +34,9 @@ const InterviewModel = {
       [studentId],
     ),
 
+  countAttempts: (studentId) =>
+    pool.query("SELECT COUNT(*)::int AS count FROM student_attempts WHERE student_id = $1", [studentId]),
+
   getFeedbackForStudent: (studentId) =>
     pool.query(
       `SELECT f.*, u.name AS mentor_name
@@ -53,32 +56,24 @@ const InterviewModel = {
 
   // ── Assignments ──────────────────────────────────────────────────────────────
 
-  getAssignedStudents: (mentorId) =>
+  getAssignmentsPage: ({ pageSize, offset }) =>
     pool.query(
-      `SELECT ma.assignment_id, u.id AS student_id, u.name, u.email
-       FROM mentor_assignments ma
-       JOIN users u ON ma.student_id = u.id
-       WHERE ma.mentor_id = $1
-       ORDER BY ma.assignment_id DESC`,
-      [mentorId],
-    ),
-
-  // NEW — fetch all assignments with names joined (for admin table)
-  getAllAssignments: () =>
-    pool.query(
-      `SELECT ma.assignment_id,
+      `SELECT ma.assignment_id, ma.assigned_date,
               ma.mentor_id,  um.name AS mentor_name,
-              ma.student_id, us.name AS student_name
+              ma.student_id, us.name AS student_name,
+              COUNT(*) OVER()::int AS total
        FROM mentor_assignments ma
        JOIN users um ON ma.mentor_id  = um.id
        JOIN users us ON ma.student_id = us.id
-       ORDER BY ma.assignment_id DESC`,
+       ORDER BY ma.assignment_id DESC LIMIT $1 OFFSET $2`,
+      [pageSize, offset],
     ),
 
   assignStudentToMentor: (mentorId, studentId) =>
     pool.query(
       `INSERT INTO mentor_assignments (mentor_id, student_id)
-       VALUES ($1, $2)
+       SELECT m.id, s.id FROM users m, users s
+       WHERE m.id = $1 AND m.role = 'mentor' AND s.id = $2 AND s.role = 'student'
        RETURNING assignment_id`,
       [mentorId, studentId],
     ),

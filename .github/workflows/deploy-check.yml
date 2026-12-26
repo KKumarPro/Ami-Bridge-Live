@@ -1,0 +1,63 @@
+# After each production deployment, checks /api/health. If it stays unhealthy and
+# the VERCEL_TOKEN secret exists, puts the previous good deployment back.
+# The job fails either way, so GitHub emails you.
+name: Deployment check
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  check:
+    if: github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - name: Check the live site
+        id: health
+        run: |
+          if [ -z "$SITE_URL" ]; then
+            echo "::error::Add the repository variable SITE_URL, for example https://example.com"
+            exit 1
+          fi
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl -s -o health.json -w '%{http_code}' --max-time 30 "$SITE_URL/api/health" || true)
+            echo "Attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 10
+          done
+          cat health.json || true
+          echo "unhealthy=true" >> "$GITHUB_OUTPUT"
+          exit 1
+
+      - name: Roll back to the previous good deployment
+        if: failure() && steps.health.outputs.unhealthy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
+          ENVIRONMENT: ${{ github.event.deployment.environment }}
+          CURRENT: ${{ github.event.deployment.id }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::No VERCEL_TOKEN secret, so nothing was rolled back. Use Instant Rollback in Vercel."
+            exit 1
+          fi
+          ids=$(gh api -X GET "repos/$GITHUB_REPOSITORY/deployments" -f environment="$ENVIRONMENT" -F per_page=10 --jq '.[].id')
+          for id in $ids; do
+            if [ "$id" -ge "$CURRENT" ]; then continue; fi
+            url=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" \
+              --jq '[.[] | select(.state == "success" and (.environment_url // "") != "")][0].environment_url // empty')
+            if [ -n "$url" ]; then
+              npx --yes vercel@latest rollback "$url" --yes --token "$VERCEL_TOKEN" ${VERCEL_SCOPE:+--scope "$VERCEL_SCOPE"}
+              echo "::error::The new deployment was unhealthy. Rolled back to $url"
+              exit 0
+            fi
+          done
+          echo "::error::No earlier good deployment was found."
+          exit 1

@@ -19,19 +19,12 @@ const BadgeModel = {
       [userId],
     ),
 
-  awardBadge: (userId, badgeId) =>
+  awardBadges: (userId, badgeIds) =>
     pool.query(
-      `INSERT INTO user_badges (user_id, badge_id, earned_date)
-       VALUES ($1, $2, NOW())
-       ON CONFLICT (user_id, badge_id) DO NOTHING
-       RETURNING *`,
-      [userId, badgeId],
-    ),
-
-  checkBadgeExists: (userId, badgeId) =>
-    pool.query(
-      `SELECT 1 FROM user_badges WHERE user_id = $1 AND badge_id = $2`,
-      [userId, badgeId],
+      `INSERT INTO user_badges (user_id, badge_id)
+       SELECT $1::int, badge_id FROM badge_types WHERE badge_id = ANY($2::int[])
+       ON CONFLICT (user_id, badge_id) DO NOTHING`,
+      [userId, badgeIds],
     ),
 
   getCurrentBadge: (userId) =>

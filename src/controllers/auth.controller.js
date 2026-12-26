@@ -20,7 +20,7 @@ const createAccount = (allowedRoles) => async (req, res, next) => {
     const err = requireFields(req.body, ["name", "email", "password", "role"]);
     if (err) return R.badRequest(res, err);
     if (!allowedRoles.includes(req.body.role)) {
-      return R.forbidden(res, "Admin accounts can only be created by an existing admin.");
+      return R.forbidden(res, "Mentor and admin accounts can only be created by an admin.");
     }
     const user = await authService.register(
       req.body.name,
@@ -36,7 +36,7 @@ const createAccount = (allowedRoles) => async (req, res, next) => {
   }
 };
 
-const register = createAccount(["student", "mentor"]);
+const register = createAccount(["student"]);
 const createUserAsAdmin = createAccount(["student", "mentor", "admin"]);
 
 const logout = (_req, res) => {

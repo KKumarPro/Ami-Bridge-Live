@@ -42,6 +42,11 @@ module.exports = {
   JWT_SECRET: getJwtSecret(),
   NODE_ENV,
   APP_URL: process.env.APP_URL || "",
+  // Optional. Vercel's Redis integrations set one of these two pairs.
+  REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "",
+  REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "",
+  CRON_SECRET: process.env.CRON_SECRET || "", // protects /api/cron/daily
+  ALERT_EMAIL: process.env.ALERT_EMAIL || "", // gets a mail when endpoints are slow
   SMTP_URL: process.env.SMTP_URL || "",
   SMTP_HOST: process.env.SMTP_HOST || "",
   SMTP_PORT: process.env.SMTP_PORT || "",

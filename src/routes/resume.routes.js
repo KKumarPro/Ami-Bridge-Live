@@ -4,6 +4,7 @@ const router = require("express").Router();
 const ctrl   = require("../controllers/resume.controller");
 const { resumeUpload, csvUpload } = require("../middlewares/upload.middleware");
 const { rateLimit, byUser }       = require("../middlewares/rateLimit.middleware");
+const { idempotent }              = require("../middlewares/idempotency.middleware");
 const {
   requireAuth,
   requireRole,
@@ -15,7 +16,7 @@ const {
 const perMinute = (name, max) => rateLimit({ name, max, windowMs: 60_000, keyBy: byUser });
 
 // ── Student routes ────────────────────────────────────────────────────────────
-router.post(  "/student/:id/resumes", requireAuth, requireRole("student"), requireSelf(), perMinute("resume-upload", 5), resumeUpload.single("resume"), ctrl.upload);
+router.post(  "/student/:id/resumes", requireAuth, requireRole("student"), requireSelf(), perMinute("resume-upload", 5), idempotent, resumeUpload.single("resume"), ctrl.upload);
 router.get(   "/student/:id/resumes", requireAuth, requireStudentAccess, ctrl.list);
 
 // ── Per-resume routes ─────────────────────────────────────────────────────────
@@ -26,8 +27,8 @@ router.get(   "/resume/:resumeId/ai-feedback",requireAuth, requireResumeAccess, 
 router.post(  "/resume/:resumeId/mentor-ai-suggest", requireAuth, requireRole("mentor", "admin"), requireResumeAccess, perMinute("mentor-suggest", 20), ctrl.mentorAISuggest);
 
 // ── Mentor / Admin OCR ────────────────────────────────────────────────────────
-router.get("/mentor/:id/resumes-ocr", requireAuth, requireRole("mentor", "admin"), requireSelf(), perMinute("ocr", 5), ctrl.mentorOCR);
-router.get("/admin/resumes-ocr",      requireAuth, requireRole("admin"), perMinute("ocr", 5), ctrl.adminOCR);
+router.get("/mentor/:id/resumes-ocr", requireAuth, requireRole("mentor", "admin"), requireSelf(), perMinute("ocr", 30), ctrl.mentorOCR);
+router.get("/admin/resumes-ocr",      requireAuth, requireRole("admin"), perMinute("ocr", 30), ctrl.adminOCR);
 
 // ── CSV Bulk Register ─────────────────────────────────────────────────────────
 const interviewCtrl = require("../controllers/interview.controller");

@@ -1,35 +1,20 @@
 "use strict";
 
 const InternshipModel = require("../models/internship.model");
-const { pool } = require("../config/db");
+const { parsePage, text } = require("../utils/pagination");
 const R = require("../utils/response");
-
-// ── Ensure table exists (auto-migration on first request) ────────────────────
-const ensureTable = async () => {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS internships (
-      internship_id  SERIAL PRIMARY KEY,
-      company_name   TEXT        NOT NULL,
-      role           TEXT        NOT NULL,
-      location       TEXT        NOT NULL,
-      type           TEXT        NOT NULL DEFAULT 'unpaid',
-      stipend        TEXT,
-      duration       TEXT        NOT NULL,
-      description    TEXT        NOT NULL,
-      requirements   TEXT,
-      apply_contact  TEXT        NOT NULL,
-      is_active      BOOLEAN     NOT NULL DEFAULT TRUE,
-      created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-};
 
 const getAll = async (req, res, next) => {
   try {
-    await ensureTable();
-    const result = await InternshipModel.getAll();
-    return R.ok(res, result.rows);
+    const { page, pageSize, offset } = parsePage(req.query, 12);
+    const result = await InternshipModel.getPage({
+      search: text(req.query.search),
+      type: ["paid", "unpaid"].includes(req.query.type) ? req.query.type : "",
+      activeOnly: req.user.role === "student",
+      pageSize,
+      offset,
+    });
+    return R.ok(res, { ...result, page, pageSize });
   } catch (err) {
     next(err);
   }

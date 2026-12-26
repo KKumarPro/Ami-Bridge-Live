@@ -13,10 +13,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Space+Grotesk:wght@300..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script>tailwind.config={theme:{extend:{}}};</script>
   <script src="api-client.js"></script>
+  <script src="dashboard-ui.js"></script>
     <link rel="stylesheet" href="style_admin_dashboard.css" />
+  <link rel="stylesheet" href="dashboard-ui.css" />
 </head>
 
   <body>
@@ -129,7 +131,7 @@
 
       <div class="sidebar-profile">
         <div class="sidebar-avatar">
-          <img id="sidebar-avatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=User" alt="Avatar" />
+          <img id="sidebar-avatar" width="40" height="40" src="https://api.dicebear.com/7.x/avataaars/svg?seed=User" alt="Avatar" />
         </div>
         <div class="sidebar-info">
           <div class="sidebar-name" id="sidebar-user-name">Loading...</div>
@@ -187,7 +189,7 @@
           <div style="width:1px;height:28px;background:var(--border-strong);"></div>
           <!-- USER CHIP -->
           <div class="user-chip" onclick="navigate('users')" title="Profile" style="cursor:pointer;">
-            <img id="header-avatar" src="https://api.dicebear.com/7.x/initials/svg?seed=User&amp;backgroundColor=7C3AED&amp;textColor=ffffff" alt="Avatar" class="user-avatar" style="width:30px;height:30px;" />
+            <img id="header-avatar" width="36" height="36" src="https://api.dicebear.com/7.x/initials/svg?seed=User&amp;backgroundColor=7C3AED&amp;textColor=ffffff" alt="Avatar" class="user-avatar" style="width:30px;height:30px;" />
             <div class="text-right hidden sm:block">
               <p id="header-user-name" style="font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:13px;color:var(--fg);line-height:1.2;">Loading...</p>
               <p style="font-size:11px;color:var(--fg-mute);line-height:1;">Superuser</p>
@@ -206,7 +208,7 @@
         >
           <!-- Stats Row -->
           <div
-            class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+            class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-8"
           >
             <div
               class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex items-center gap-4"
@@ -284,7 +286,7 @@
                   Platform Usage (Last 7 Days)
                 </h3>
               </div>
-              <canvas id="usageChart" height="200"></canvas>
+              <div class="chart-box"><canvas id="usageChart"></canvas></div>
             </div>
             <div
               class="bg-white rounded-xl shadow-sm border border-slate-200 p-6"
@@ -292,7 +294,25 @@
               <h3 class="text-lg font-bold text-slate-800 mb-4">
                 User Distribution
               </h3>
-              <canvas id="userDistChart" height="200"></canvas>
+              <div class="chart-box"><canvas id="userDistChart"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Speed: slowest endpoints first -->
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <h3 class="text-lg font-semibold" style="font-family:var(--font-display);color:var(--fg);">Response times (last 24 hours)</h3>
+            <p class="text-sm text-slate-500 mt-1 mb-4">95 of 100 requests finished within this time.</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                    <th class="px-4 py-3 font-semibold">Endpoint</th>
+                    <th class="px-4 py-3 font-semibold text-right">Requests</th>
+                    <th class="px-4 py-3 font-semibold text-right">Within</th>
+                  </tr>
+                </thead>
+                <tbody id="latency-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -315,7 +335,7 @@
                     type="text"
                     id="q-user-search"
                     placeholder="Search users..."
-                    oninput="renderUsers()"
+                    oninput="searchUsers()"
                     class="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary outline-none transition"
                     style="background:var(--surface);border-color:var(--border);color:var(--fg);"
                   />
@@ -396,11 +416,10 @@
                 <tbody
                   id="users-table-body"
                   class="divide-y divide-slate-100 text-sm"
-                >
-                  <!-- Rendered by JS -->
-                </tbody>
+                ></tbody>
               </table>
             </div>
+            <div id="users-pager" class="ami-pager hidden"></div>
           </div>
         </div>
 
@@ -552,11 +571,10 @@
                 <tbody
                   id="assignments-table-body"
                   class="divide-y divide-slate-100 text-sm"
-                >
-                  <!-- Rendered by JS -->
-                </tbody>
+                ></tbody>
               </table>
             </div>
+            <div id="assignments-pager" class="ami-pager hidden"></div>
           </div>
         </div>
 
@@ -587,11 +605,11 @@
               <div class="relative">
                 <i class="fas fa-search absolute left-3 top-2.5 text-xs" style="color:var(--fg-mute);"></i>
                 <input type="text" id="admin-intern-search" placeholder="Search role, company, location..."
-                  oninput="renderAdminInternships()"
+                  oninput="searchAdminInternships()"
                   class="border rounded-xl py-2 pl-8 pr-3 text-sm focus:ring-2 focus:ring-primary outline-none w-56 transition"
                   style="background:var(--surface-2);border-color:var(--border);color:var(--fg);"/>
               </div>
-              <select id="admin-intern-filter" onchange="renderAdminInternships()"
+              <select id="admin-intern-filter" onchange="adminInternshipList.load(1)"
                 class="border rounded-xl py-2 px-3 text-sm focus:ring-2 focus:ring-primary outline-none transition"
                 style="background:var(--surface-2);border-color:var(--border);color:var(--fg);">
                 <option value="all">All Types</option>
@@ -609,12 +627,8 @@
           </div>
 
           <!-- Internship list -->
-          <div id="admin-internship-list" class="intern-grid">
-            <div class="text-center py-10 text-slate-400">
-              <i class="fas fa-spinner fa-spin text-2xl block mb-2 text-slate-300"></i>
-              <p class="text-sm">Loading internships...</p>
-            </div>
-          </div>
+          <div id="admin-internship-list" class="intern-grid"></div>
+          <div id="admin-internship-pager" class="ami-pager hidden"></div>
         </div>
 
     <!-- Internship Modal (Add / Edit) -->
@@ -695,7 +709,7 @@
             <div class="profile-body">
               <div class="profile-top-row">
                 <div class="profile-avatar-wrap">
-                  <img id="profile-avatar" src="" alt="Avatar" class="profile-avatar-img" />
+                  <img id="profile-avatar" width="96" height="96" alt="Avatar" class="profile-avatar-img" />
                   <div class="profile-avatar-ring"></div>
                 </div>
                 <div class="profile-identity">
@@ -1101,11 +1115,10 @@
       // --- 1. ADMIN DYNAMIC STATE ---
       const state = {
         currentUser: null,
-        stats: { students: 0, mentors: 0, companies: 0, attempts: 0 },
-        users: [],
+        stats: { students: 0, mentors: 0, admins: 0, companies: 0, attempts: 0, unassigned_students: 0, attempts_by_day: [] },
+        people: { mentors: [], students: [] },
         companies: [],
         questions: {},
-        assignments: [],
       };
 
       const safeText = (val, fallback = "N/A") => {
@@ -1162,22 +1175,12 @@
 
         // 3. Fetch Real Data from Database
         try {
-          const [usersRes, companiesRes] = await Promise.all([
-            fetch(`${API_BASE}/api/admin/users`),
+          const [, companiesRes] = await Promise.all([
+            refreshPeople(),
             fetch(`${API_BASE}/api/companies`),
+            userList.load(),
+            assignmentList.load(),
           ]);
-
-          if (usersRes.ok) {
-            const users = await usersRes.json();
-            state.users = Array.isArray(users)
-              ? users.map((u) => ({
-                  ...u,
-                  id: u.id ?? u.user_id,
-                  name: safeText(u.name, "Unknown User"),
-                  email: safeText(u.email, "no-email@unknown.local"),
-                }))
-              : [];
-          }
 
           if (companiesRes.ok) {
             const companies = await companiesRes.json();
@@ -1191,22 +1194,6 @@
                 }))
               : [];
           }
-
-          // Fetch saved assignments from DB on every page load
-          const assignRes = await fetch(`${API_BASE}/api/admin/assignments`);
-          if (assignRes.ok) {
-            const rows = await assignRes.json();
-            state.assignments = (Array.isArray(rows) ? rows : []).map((a) => ({
-              id: a.assignment_id,
-              mentorId: a.mentor_id,
-              mentorName: safeText(a.mentor_name, "Unknown Mentor"),
-              studentId: a.student_id,
-              studentName: safeText(a.student_name, "Unknown Student"),
-              date: a.created_at
-                ? new Date(a.created_at).toLocaleDateString()
-                : new Date().toLocaleDateString(),
-            }));
-          }
         } catch (error) {
           console.error("Error fetching admin data:", error);
           showToast(
@@ -1218,12 +1205,11 @@
         // 4. Render UI Elements
         updateStats();
         initCharts();
-        setRoleFilter("all");
-        renderUsers();
+        markRoleFilter("all");
         _buildAdminNotifications();
         renderCompanies();
         populateSelects();
-        renderAssignments();
+        loadLatency();
         renderAdminProfileStats();
 
         // Default to analytics
@@ -1278,22 +1264,24 @@
           renderQuestions();
         }
         if (sectionId === "internships") {
-          loadInternships();
+          adminInternshipList.load();
         }
       }
 
       // --- 3. DYNAMIC UI RENDER FUNCTIONS ---
 
-      function updateStats() {
-        // Calculate dynamic stats from the fetched DB data
-        state.stats.students = state.users.filter(
-          (u) => u.role === "student",
-        ).length;
-        state.stats.mentors = state.users.filter(
-          (u) => u.role === "mentor",
-        ).length;
-        state.stats.companies = state.companies.length;
+      /** Counts for the overview and names for the assignment dropdowns. */
+      async function refreshPeople() {
+        const [summaryRes, peopleRes] = await Promise.all([
+          fetch(`${API_BASE}/api/admin/summary`),
+          fetch(`${API_BASE}/api/admin/people`),
+        ]);
+        if (!summaryRes.ok || !peopleRes.ok) throw new Error("Could not load the overview");
+        state.stats = await summaryRes.json();
+        state.people = await peopleRes.json();
+      }
 
+      function updateStats() {
         document.getElementById("stat-students").innerText =
           state.stats.students.toLocaleString();
         document.getElementById("stat-mentors").innerText =
@@ -1301,7 +1289,7 @@
         document.getElementById("stat-companies").innerText =
           state.stats.companies.toLocaleString();
         document.getElementById("stat-attempts").innerText =
-          state.stats.attempts.toLocaleString(); // Would be fetched dynamically
+          state.stats.attempts.toLocaleString();
       }
 
       /** Populate the My Profile stats strip from already-loaded state data */
@@ -1310,7 +1298,7 @@
           const el = document.getElementById(id);
           if (el) el.textContent = (val ?? 0).toLocaleString();
         };
-        setStat("pstat-total-users", (state.users || []).length);
+        setStat("pstat-total-users", state.stats.students + state.stats.mentors + state.stats.admins);
         setStat("pstat-students", state.stats.students);
         setStat("pstat-mentors", state.stats.mentors);
         setStat("pstat-companies", state.stats.companies);
@@ -1325,6 +1313,11 @@
 
       function setRoleFilter(role) {
         window._activeRoleFilter = role;
+        markRoleFilter(role);
+        userList.load(1);
+      }
+
+      function markRoleFilter(role) {
         const labels = { all: "All Roles", student: "Students", mentor: "Mentors", admin: "Admins" };
         document.getElementById("filter-btn-label").textContent = labels[role] || "All Roles";
         ["all", "student", "mentor", "admin"].forEach((r) => {
@@ -1346,7 +1339,6 @@
           }
         });
         document.getElementById("filter-dropdown").classList.add("hidden");
-        renderUsers();
       }
 
       // Close dropdown when clicking outside
@@ -1358,28 +1350,31 @@
         }
       });
 
-      function renderUsers() {
+      const userList = amiPagedList({
+        url: (page) => amiListUrl("/api/admin/users", {
+          page,
+          search: document.getElementById("q-user-search").value.trim(),
+          role: window._activeRoleFilter,
+        }),
+        pager: "users-pager",
+        placeholder: () => (document.getElementById("users-table-body").innerHTML = amiSkeleton("row", 5)),
+        failed: () => (document.getElementById("users-table-body").innerHTML =
+          '<tr><td colspan="4" class="text-center py-10 text-red-500">Could not load users. Please try again.</td></tr>'),
+        render: renderUsers,
+      });
+      const searchUsers = amiDebounce(() => userList.load(1));
+
+      function renderUsers({ items }) {
         const tbody = document.getElementById("users-table-body");
         tbody.innerHTML = "";
 
-        const searchQuery = (document.getElementById("q-user-search")?.value || "").toLowerCase().trim();
-        const activeRole  = window._activeRoleFilter || "all";
-
-        const filtered = state.users.filter((u) => {
-          const matchesRole   = activeRole === "all" || u.role === activeRole;
-          const matchesSearch = !searchQuery ||
-            u.name.toLowerCase().includes(searchQuery) ||
-            u.email.toLowerCase().includes(searchQuery);
-          return matchesRole && matchesSearch;
-        });
-
-        if (filtered.length === 0) {
+        if (items.length === 0) {
           tbody.innerHTML =
             '<tr><td colspan="4" class="text-center py-10 text-slate-500 italic">No users match your search or filter.</td></tr>';
           return;
         }
 
-        filtered.forEach((user) => {
+        items.forEach((user) => {
           let roleBadge = "";
           if (user.role === "admin")
             roleBadge =
@@ -1395,7 +1390,7 @@
             <tr class="hover:bg-slate-50 transition-colors">
                 <td class="px-6 py-4">
                     <div class="flex items-center gap-3">
-                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.name)}" class="w-8 h-8 rounded-full bg-slate-200 object-cover">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.name)}" alt="" loading="lazy" width="32" height="32" class="w-8 h-8 rounded-full bg-slate-200 object-cover">
                         <div>
                             <p class="font-bold text-slate-800">${escapeHtml(user.name)}</p>
                             <p class="text-xs text-slate-500">${escapeHtml(user.email)}</p>
@@ -1478,14 +1473,10 @@
         studentSelect.innerHTML =
           '<option value="" disabled selected>Select Student...</option>';
 
-        state.users
-          .filter((u) => u.role === "mentor")
-          .forEach((m) => {
+        state.people.mentors.forEach((m) => {
             mentorSelect.innerHTML += `<option value="${m.id}">${escapeHtml(m.name)}</option>`;
           });
-        state.users
-          .filter((u) => u.role === "student")
-          .forEach((s) => {
+        state.people.students.forEach((s) => {
             studentSelect.innerHTML += `<option value="${s.id}">${escapeHtml(s.name)}</option>`;
           });
       }
@@ -1549,24 +1540,33 @@
         }
       }
 
-      function renderAssignments() {
+      const assignmentList = amiPagedList({
+        url: (page) => amiListUrl("/api/admin/assignments", { page }),
+        pager: "assignments-pager",
+        placeholder: () => (document.getElementById("assignments-table-body").innerHTML = amiSkeleton("row", 5)),
+        failed: () => (document.getElementById("assignments-table-body").innerHTML =
+          '<tr><td colspan="4" class="text-center py-10 text-red-500">Could not load assignments. Please try again.</td></tr>'),
+        render: renderAssignments,
+      });
+
+      function renderAssignments({ items }) {
         const tbody = document.getElementById("assignments-table-body");
         tbody.innerHTML = "";
 
-        if (state.assignments.length === 0) {
+        if (items.length === 0) {
           tbody.innerHTML =
             '<tr><td colspan="4" class="text-center py-10 text-slate-500 italic">No active mentor assignments found.</td></tr>';
           return;
         }
 
-        state.assignments.forEach((assign) => {
+        items.forEach((assign) => {
           tbody.innerHTML += `
             <tr class="hover:bg-slate-50 transition-colors">
-                <td class="px-6 py-4 font-bold text-purple-700"><i class="fas fa-chalkboard-teacher mr-2 text-slate-400"></i>${escapeHtml(assign.mentorName)}</td>
-                <td class="px-6 py-4 font-bold text-blue-700"><i class="fas fa-user-graduate mr-2 text-slate-400"></i>${escapeHtml(assign.studentName)}</td>
-                <td class="px-6 py-4 text-slate-600 text-sm">${assign.date}</td>
+                <td class="px-6 py-4 font-bold text-purple-700"><i class="fas fa-chalkboard-teacher mr-2 text-slate-400"></i>${escapeHtml(assign.mentor_name)}</td>
+                <td class="px-6 py-4 font-bold text-blue-700"><i class="fas fa-user-graduate mr-2 text-slate-400"></i>${escapeHtml(assign.student_name)}</td>
+                <td class="px-6 py-4 text-slate-600 text-sm">${assign.assigned_date ? new Date(assign.assigned_date).toLocaleDateString() : "—"}</td>
                 <td class="px-6 py-4 text-right">
-                    <button class="text-red-500 hover:text-red-700 px-3 py-1 bg-red-50 rounded hover:bg-red-100 transition text-xs font-bold uppercase tracking-wider" onclick="revokeAssignment(${assign.id})">Revoke</button>
+                    <button class="text-red-500 hover:text-red-700 px-3 py-1 bg-red-50 rounded hover:bg-red-100 transition text-xs font-bold uppercase tracking-wider" onclick="revokeAssignment(${Number(assign.assignment_id)})">Revoke</button>
                 </td>
             </tr>
           `;
@@ -1577,24 +1577,13 @@
         if (!confirm("Are you sure you want to revoke this assignment?"))
           return;
         try {
-          const res = await fetch(
-            `${API_BASE}/api/admin/assignments/${assignmentId}`,
-            {
-              method: "DELETE",
-            },
+          await assignmentList.remove(
+            (a) => a.assignment_id === assignmentId,
+            () => fetch(`${API_BASE}/api/admin/assignments/${assignmentId}`, { method: "DELETE" }),
           );
-          if (!res.ok) {
-            const data = await res.json();
-            showToast(data.error || "Failed to revoke assignment.", "error");
-            return;
-          }
-          state.assignments = state.assignments.filter(
-            (a) => a.id !== assignmentId,
-          );
-          renderAssignments();
           showToast("Assignment revoked successfully.", "success");
         } catch (err) {
-          showToast("Server error. Could not revoke assignment.", "error");
+          showToast("Could not revoke the assignment. " + err.message, "error");
         }
       }
 
@@ -1635,11 +1624,9 @@
 
           if (response.ok) {
             // Refresh the users list directly from DB to get the true ID and timestamp
-            const usersRes = await fetch(`${API_BASE}/api/admin/users`);
-            if (usersRes.ok) state.users = await usersRes.json();
+            await Promise.all([refreshPeople(), userList.load(1)]);
 
             updateStats();
-            renderUsers();
             populateSelects(); // Re-populate assignment dropdowns
             initCharts();
 
@@ -1829,17 +1816,7 @@
             return;
           }
 
-          // Server returns the full updated list — sync state directly
-          state.assignments = data.map((a) => ({
-            id: a.assignment_id,
-            mentorId: a.mentor_id,
-            mentorName: a.mentor_name,
-            studentId: a.student_id,
-            studentName: a.student_name,
-            date: new Date().toISOString().split("T")[0],
-          }));
-
-          renderAssignments();
+          await assignmentList.load(1);
           showToast("Mentor assigned and saved to database!", "success");
 
           // Reset selects
@@ -2038,6 +2015,26 @@
         }, 1000);
       }
 
+      async function loadLatency() {
+        const body = document.getElementById("latency-table-body");
+        body.innerHTML = amiSkeleton("row", 3, 3);
+        const message = (text) => (body.innerHTML = `<tr><td colspan="3" class="px-4 py-6 text-center text-slate-500">${text}</td></tr>`);
+        try {
+          const res = await fetch(`${API_BASE}/api/admin/latency`);
+          if (!res.ok) throw new Error(res.status);
+          const rows = (await res.json()).slice(0, 8);
+          if (!rows.length) return message("No requests measured yet.");
+          body.innerHTML = rows.map((r) => `
+            <tr>
+              <td class="px-4 py-3 font-mono text-xs">${escapeHtml(r.route)}</td>
+              <td class="px-4 py-3 text-right">${r.requests.toLocaleString()}</td>
+              <td class="px-4 py-3 text-right font-semibold ${r.slow ? "text-red-600" : ""}">${r.p95_ms.toLocaleString()} ms${r.slow ? " (slow)" : ""}</td>
+            </tr>`).join("");
+        } catch (err) {
+          message("Could not load response times.");
+        }
+      }
+
       let usageChartInstance = null;
       let distChartInstance = null;
 
@@ -2057,11 +2054,12 @@
         usageChartInstance = new Chart(ctxUsage, {
           type: "line",
           data: {
-            labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+            labels: state.stats.attempts_by_day.map((d) =>
+              new Date(d.day + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" })),
             datasets: [
               {
                 label: "Assessments Taken",
-                data: [0, 0, 0, 0, 0, 0, state.stats.attempts || 0], // Mostly flat until real dates mapped
+                data: state.stats.attempts_by_day.map((d) => d.count),
                 borderColor: "#4f46e5",
                 backgroundColor: "rgba(79, 70, 229, 0.1)",
                 tension: 0.4,
@@ -2071,7 +2069,9 @@
           },
           options: {
             responsive: true,
+            maintainAspectRatio: false,
             animation: false,
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
           },
         });
 
@@ -2088,7 +2088,7 @@
                 data: [
                   state.stats.students,
                   state.stats.mentors,
-                  state.users.filter((u) => u.role === "admin").length,
+                  state.stats.admins,
                 ],
                 backgroundColor: ["#3b82f6", "#8b5cf6", "#ef4444"],
                 borderWidth: 0,
@@ -2097,11 +2097,12 @@
           },
           options: {
             responsive: true,
+            maintainAspectRatio: false,
             animation: false,
             scales: {
               y: {
                 beginAtZero: true,
-                ticks: { stepSize: 1 },
+                ticks: { precision: 0 },
               },
             },
             plugins: {
@@ -2115,19 +2116,34 @@
       // ==========================================
       async function loadAdminOCR() {
         const btn = document.getElementById("admin-ocr-btn");
-        const results = document.getElementById("admin-ocr-results");
-        btn.innerHTML =
-          '<i class="fas fa-spinner fa-spin mr-2"></i>Analyzing all resumes...';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Loading...';
         btn.disabled = true;
-        results.innerHTML =
-          '<div class="p-12 text-center text-slate-400"><i class="fas fa-spinner fa-spin text-3xl mb-3 block"></i><p>Ami-Bridge AI is reading all student resumes. This may take a moment...</p></div>';
+        await adminOcrList.load();
+        btn.innerHTML = '<i class="fas fa-robot mr-2"></i>Refresh';
+        btn.disabled = false;
+      }
 
-        try {
-          const res = await fetch(`${API_BASE}/api/admin/resumes-ocr`);
-          if (!res.ok) throw new Error("OCR request failed");
-          const data = await res.json();
+      const adminOcrList = amiPagedList({
+        url: (page) => amiListUrl("/api/admin/resumes-ocr", { page }),
+        pager: "admin-ocr-pager",
+        placeholder: () => (document.getElementById("admin-ocr-results").innerHTML = `<div class="p-6 space-y-3">${amiSkeleton("line", 4)}</div>`),
+        failed: (err) => (document.getElementById("admin-ocr-results").innerHTML = `<div class="p-12 text-center text-red-500"><i class="fas fa-exclamation-triangle text-3xl mb-3 block"></i><p>${escapeHtml(err.message)}</p></div>`),
+        render: renderAdminOCR,
+      });
 
-          if (data.length === 0) {
+      let adminOcrRefresh = null;
+
+      function renderAdminOCR({ items: data, total, pending }) {
+        const results = document.getElementById("admin-ocr-results");
+        // Results appear as the server finishes them
+        clearTimeout(adminOcrRefresh);
+        if (pending) {
+          adminOcrRefresh = setTimeout(() => {
+            if (!document.getElementById("sec-ocr").classList.contains("hidden")) adminOcrList.load();
+          }, 5000);
+        }
+
+          if (total === 0) {
             results.innerHTML =
               '<div class="p-12 text-center text-slate-400"><i class="fas fa-inbox text-3xl mb-3 block"></i><p>No student resumes found in the system.</p></div>';
             return;
@@ -2162,8 +2178,8 @@
           results.innerHTML = `
             <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div>
-                <p class="text-sm font-bold text-slate-700">${data.length} resume${data.length !== 1 ? "s" : ""} analyzed</p>
-                <p class="text-xs text-slate-400 mt-0.5">Cached results shown — click Re-run to refresh with latest uploads</p>
+                <p class="text-sm font-bold text-slate-700">${total} resume${total !== 1 ? "s" : ""}</p>
+                <p class="text-xs text-slate-400 mt-0.5">${pending ? `<i class="fas fa-spinner fa-spin"></i> ${pending} being analysed. This list updates by itself.` : "All analysed. New uploads are picked up when you press Refresh."}</p>
               </div>
               <button onclick="exportAdminOCRCSV()"
                 class="px-3 py-2 bg-green-50 text-green-700 hover:bg-green-600 hover:text-white rounded-xl text-xs font-medium transition flex items-center gap-2">
@@ -2186,20 +2202,16 @@
                 <tbody class="divide-y divide-slate-100 text-sm">${rows}</tbody>
               </table>
             </div>`;
-
-          // Store data for CSV export
-          window._adminOcrData = data;
-        } catch (err) {
-          results.innerHTML = `<div class="p-12 text-center text-red-500"><i class="fas fa-exclamation-triangle text-3xl mb-3 block"></i><p>${escapeHtml(err.message)}</p></div>`;
-        } finally {
-          btn.innerHTML = '<i class="fas fa-robot mr-2"></i>Re-run Extraction';
-          btn.disabled = false;
-        }
       }
 
-      function exportAdminOCRCSV() {
-        const data = window._adminOcrData;
-        if (!data) return;
+      async function exportAdminOCRCSV() {
+        let data;
+        try {
+          data = await adminOcrList.all();
+        } catch (err) {
+          showToast(err.message, "error");
+          return;
+        }
         const cols = [
           "student_name",
           "student_email",
@@ -2348,12 +2360,9 @@
           );
 
           // Refresh user list
-          const usersRes = await fetch(`${API_BASE}/api/admin/users`);
-          if (usersRes.ok) {
-            state.users = await usersRes.json();
-            updateStats();
-            renderUsers();
-          }
+          await Promise.all([refreshPeople(), userList.load(1), assignmentList.load(1)]);
+          updateStats();
+          populateSelects();
         } catch (err) {
           div.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">Error: ${escapeHtml(err.message)}</div>`;
         }
@@ -2390,6 +2399,7 @@
               <i class="fas fa-robot"></i> Run AI Extraction
             </button>
           </div>
+          <div id="admin-ocr-pager" class="ami-pager hidden"></div>
           <div id="admin-ocr-results" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             <div class="p-12 text-center text-slate-400">
               <i class="fas fa-robot text-5xl mb-4 block text-slate-300"></i>
@@ -2451,7 +2461,7 @@
               </button>
             </div>
             <div class="flex-1 overflow-hidden">
-              <iframe id="admin-pdf-iframe" src="" class="w-full h-full border-0"></iframe>
+              <iframe id="admin-pdf-iframe" class="w-full h-full border-0"></iframe>
             </div>
           </div>`;
         document.body.appendChild(pdfModal);
@@ -2460,48 +2470,42 @@
       // ── LOCAL INTERNSHIPS ─────────────────────────────────────────────────
       state.internships = [];
 
-      async function loadInternships() {
-        try {
-          const res = await fetch(`${API_BASE}/api/internships`);
-          if (res.ok) state.internships = await res.json();
-          renderAdminInternships();
-        } catch (e) { console.error("loadInternships:", e); }
-      }
+      const adminInternshipList = amiPagedList({
+        url: (page) => amiListUrl("/api/internships", {
+          page,
+          search: document.getElementById("admin-intern-search").value.trim(),
+          type: document.getElementById("admin-intern-filter").value,
+        }),
+        pager: "admin-internship-pager",
+        placeholder: () => (document.getElementById("admin-internship-list").innerHTML = amiSkeleton("card", 6)),
+        failed: () => (document.getElementById("admin-internship-list").innerHTML =
+          '<p class="text-center py-10 text-red-500">Could not load internships. Please try again.</p>'),
+        render: renderAdminInternships,
+      });
+      const searchAdminInternships = amiDebounce(() => adminInternshipList.load(1));
 
-      function renderAdminInternships() {
+      function renderAdminInternships({ items, total, paid, unpaid }) {
+        state.internships = items;
         const list   = document.getElementById("admin-internship-list");
         const stats  = document.getElementById("admin-intern-stats");
-        const search = (document.getElementById("admin-intern-search")?.value || "").toLowerCase();
-        const type   = document.getElementById("admin-intern-filter")?.value || "all";
-
-        const all      = state.internships;
-        const filtered = all.filter(i => {
-          const mType   = type === "all" || i.type === type;
-          const mSearch = !search
-            || i.company_name.toLowerCase().includes(search)
-            || i.role.toLowerCase().includes(search)
-            || (i.location||"").toLowerCase().includes(search);
-          return mType && mSearch;
-        });
+        const isFiltered = document.getElementById("admin-intern-search").value.trim() || document.getElementById("admin-intern-filter").value !== "all";
 
         // Stats
-        if (all.length > 0) {
-          stats.classList.remove("hidden");
-          document.getElementById("admin-stat-total").textContent   = filtered.length + " listing" + (filtered.length!==1?"s":"");
-          document.getElementById("admin-stat-paid").textContent    = all.filter(i=>i.type==="paid").length + " Paid";
-          document.getElementById("admin-stat-unpaid").textContent  = all.filter(i=>i.type==="unpaid").length + " Unpaid";
-        }
+        stats.classList.toggle("hidden", total === 0);
+        document.getElementById("admin-stat-total").textContent = total + " listing" + (total !== 1 ? "s" : "");
+        document.getElementById("admin-stat-paid").textContent = paid + " Paid";
+        document.getElementById("admin-stat-unpaid").textContent = unpaid + " Unpaid";
 
-        if (filtered.length === 0) {
+        if (items.length === 0) {
           list.innerHTML = `<div class="intern-empty-state">
             <div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background:var(--surface-2);">
               <i class="fas fa-briefcase text-3xl" style="color:var(--fg-mute);opacity:0.5;"></i></div>
-            <p class="font-semibold" style="color:var(--fg-soft);">No internships yet</p>
-            <p style="color:var(--fg-mute);font-size:13px;margin-top:4px;">Click "Add Internship" to post the first listing.</p></div>`;
+            <p class="font-semibold" style="color:var(--fg-soft);">${isFiltered ? "No matching internships" : "No internships yet"}</p>
+            <p style="color:var(--fg-mute);font-size:13px;margin-top:4px;">${isFiltered ? "Try another search or choose All Types." : 'Click "Add Internship" to post the first listing.'}</p></div>`;
           return;
         }
 
-        list.innerHTML = filtered.map(i => {
+        list.innerHTML = items.map(i => {
           const isPaid    = i.type === "paid";
           const badgeCls  = isPaid ? "intern-badge-paid" : "intern-badge-unpaid";
           const badgeTxt  = isPaid ? "Paid" : "Unpaid";
@@ -2592,13 +2596,7 @@
           const method = id ? "PUT" : "POST";
           const res = await fetch(url, { method, headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload) });
           if (!res.ok) { const e = await res.json(); throw new Error(e.error || "Save failed"); }
-          const saved = await res.json();
-          if (id) {
-            state.internships = state.internships.map(i => i.internship_id == id ? saved : i);
-          } else {
-            state.internships.unshift(saved);
-          }
-          renderAdminInternships();
+          await adminInternshipList.load(id ? undefined : 1);
           closeModal("internship-modal");
           showToast(id ? "Internship updated!" : "Internship added!", "success");
           addNotification(
@@ -2616,9 +2614,10 @@
       async function deleteInternship(id) {
         if (!confirm("Delete this internship listing?")) return;
         try {
-          await fetch(`${API_BASE}/api/internships/${id}`, { method: "DELETE" });
-          state.internships = state.internships.filter(i => i.internship_id !== id);
-          renderAdminInternships();
+          await adminInternshipList.remove(
+            (i) => i.internship_id === id,
+            () => fetch(`${API_BASE}/api/internships/${id}`, { method: "DELETE" }),
+          );
           showToast("Internship deleted.", "info");
         } catch (err) {
           showToast("Delete failed: " + err.message, "error");
@@ -2765,16 +2764,15 @@
       function _buildAdminNotifications() {
         const items = [];
         const now   = Date.now();
-        const users  = state.users  || [];
         const companies = state.companies || [];
 
         // 1. Unassigned students
-        const unassigned = users.filter(u => u.role === "student" && !u.mentor_id);
-        if (unassigned.length > 0) {
+        const unassigned = state.stats.unassigned_students;
+        if (unassigned > 0) {
           items.push({
             id: "unassigned-students",
             icon: "fa-user-clock", color: "#F59E0B", bg: "#FFFBEB",
-            title: unassigned.length + " student" + (unassigned.length > 1 ? "s" : "") + " unassigned",
+            title: unassigned + " student" + (unassigned > 1 ? "s" : "") + " unassigned",
             body: "These students have no mentor assigned yet.",
             action: () => navigate("mentors"),
             time: new Date(now - 3600000),
@@ -2782,8 +2780,7 @@
         }
 
         // 2. Total platform stats
-        const students = users.filter(u => u.role === "student").length;
-        const mentors  = users.filter(u => u.role === "mentor").length;
+        const { students, mentors } = state.stats;
         if (students > 0) {
           items.push({
             id: "platform-stats",

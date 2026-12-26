@@ -402,8 +402,8 @@
             <li><span class="bullet"></span>Post local internships</li>
             <li><span class="bullet"></span>Performance analytics</li>
           </ul>
-          <button type="button" class="role-cta" onclick="openAuth('signup')">
-            Join as mentor
+          <button type="button" class="role-cta" onclick="openAuth('login')">
+            Mentor sign in
             <i class="fas fa-arrow-right"></i>
           </button>
         </div>
@@ -504,8 +504,8 @@
               <div>
                 <strong>Join platform</strong>
                 <span
-                  >Register as a mentor and get assigned students by an
-                  admin.</span
+                  >Get an account from your admin, who assigns you
+                  students.</span
                 >
               </div>
             </li>
@@ -908,16 +908,9 @@
                     required
                   />
                 </div>
-                <div class="field">
-                  <label>I am a</label>
-                  <select id="signup-role" required>
-                    <option value="" disabled selected>
-                      Select your role…
-                    </option>
-                    <option value="student">Student</option>
-                    <option value="mentor">Mentor</option>
-                  </select>
-                </div>
+                <p class="auth-swap">
+                  This creates a student account. Mentors: ask your admin for an account.
+                </p>
                 <button type="submit" class="auth-submit">
                   <span>Create my account</span>
                 </button>
@@ -1337,8 +1330,7 @@
         const name = getInputValue("signup-name");
         const email = getInputValue("signup-email").toLowerCase();
         const password = document.getElementById("signup-password")?.value || "";
-        const role = document.getElementById("signup-role")?.value || "";
-        if (!name || !email || !password || !role) {
+        if (!name || !email || !password) {
           showToast("Please fill all required signup fields.", "error");
           return;
         }
@@ -1357,7 +1349,7 @@
           const res = await fetch(API_BASE + "/api/auth/register", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email, password, role }),
+            body: JSON.stringify({ name, email, password, role: "student" }),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || "Signup failed.");

@@ -3,12 +3,14 @@
 const companyService = require("../services/company.service");
 const InterviewModel = require("../models/interview.model");
 const UserModel = require("../models/user.model");
-const { pool } = require("../config/db");
+const badgeService = require("../services/badge.service");
+const adminService = require("../services/admin.service");
+const mentorService = require("../services/mentor.service");
+const { bulkRegister: registerFromCsv } = require("../services/bulkRegister.service");
 const R = require("../utils/response");
-const { hashPassword } = require("../utils/password");
-const { isEmail, hasMarkup } = require("../utils/validator");
+const { hasMarkup } = require("../utils/validator");
+const { parsePage, text, toPage } = require("../utils/pagination");
 const { parseId, canAccessStudent } = require("../middlewares/auth.middleware");
-const { parse } = require("csv-parse/sync");
 
 // ── Questions ─────────────────────────────────────────────────────────────────
 const getQuestions = async (req, res, next) => {
@@ -43,10 +45,8 @@ const saveAttempt = async (req, res, next) => {
 
     // Award quiz badges
     try {
-      const attempts = await InterviewModel.getAttemptsByStudent(student_id);
-      const totalAttempts = attempts.rows.length;
-      const badgeService = require("../services/badge.service");
-      await badgeService.awardQuizBadges(student_id, totalAttempts);
+      const attempts = await InterviewModel.countAttempts(student_id);
+      await badgeService.awardQuizBadges(student_id, attempts.rows[0].count);
     } catch (e) {
       // Non-fatal
     }
@@ -98,35 +98,26 @@ const saveFeedback = async (req, res, next) => {
 };
 
 // ── Mentor ────────────────────────────────────────────────────────────────────
-const getAssignedStudents = async (req, res, next) => {
-  try {
-    const result = await InterviewModel.getAssignedStudents(req.params.id);
-    return R.ok(res, result.rows);
-  } catch (err) {
-    next(err);
-  }
-};
+const getMentorOverview = async (req, res) => R.ok(res, await mentorService.getOverview(req.params.id));
 
 // ── Admin — users ─────────────────────────────────────────────────────────────
-const getAllUsers = async (req, res, next) => {
-  try {
-    const result = await UserModel.getAll();
-    return R.ok(res, result.rows);
-  } catch (err) {
-    next(err);
-  }
+const getUsers = async (req, res) => {
+  const paging = parsePage(req.query);
+  const role = ["student", "mentor", "admin"].includes(req.query.role) ? req.query.role : "";
+  const result = await UserModel.getPage({ ...paging, role, search: text(req.query.search) });
+  return R.ok(res, toPage(result.rows, paging));
 };
 
-// ── Admin — assignments (NEW) ─────────────────────────────────────────────────
+const getSummary = async (_req, res) => R.ok(res, await adminService.getSummary());
 
-// GET /api/admin/assignments  →  return every assignment row with names
-const getAllAssignments = async (req, res, next) => {
-  try {
-    const result = await InterviewModel.getAllAssignments();
-    return R.ok(res, result.rows);
-  } catch (err) {
-    next(err);
-  }
+const getPeople = async (_req, res) => R.ok(res, await adminService.getPeople());
+
+// ── Admin — assignments  ─────────────────────────────────────────────────
+
+const getAssignments = async (req, res) => {
+  const paging = parsePage(req.query);
+  const result = await InterviewModel.getAssignmentsPage(paging);
+  return R.ok(res, toPage(result.rows, paging));
 };
 
 // POST /api/admin/assignments  {mentor_id, student_id}  →  save to DB
@@ -147,11 +138,9 @@ const createAssignment = async (req, res, next) => {
         "This student is already assigned to that mentor",
       );
 
-    await InterviewModel.assignStudentToMentor(mentor_id, student_id);
-
-    // Return the full updated list so the admin table re-renders immediately
-    const all = await InterviewModel.getAllAssignments();
-    return R.created(res, all.rows);
+    const result = await InterviewModel.assignStudentToMentor(mentor_id, student_id);
+    if (!result.rows.length) return R.badRequest(res, "Choose an existing mentor and student");
+    return R.created(res, result.rows[0]);
   } catch (err) {
     next(err);
   }
@@ -172,95 +161,12 @@ const deleteAssignment = async (req, res, next) => {
 // ── Bulk Register ─────────────────────────────────────────────────────────────
 const bulkRegister = async (req, res, next) => {
   if (!req.file) return R.badRequest(res, "No CSV file uploaded");
-
   try {
-    const csvText = req.file.buffer.toString("utf-8");
-    const records = parse(csvText, {
-      columns: true,
-      skip_empty_lines: true,
-      trim: true,
-    });
-
-    if (records.length === 0) return R.badRequest(res, "CSV file is empty");
-
-    const firstRow = records[0];
-    const missing = ["name", "email", "password"].filter(
-      (c) => !(c in firstRow),
-    );
-    if (missing.length > 0) {
-      return R.badRequest(
-        res,
-        "CSV missing required columns: " +
-          missing.join(", ") +
-          ". Required: name, email, password. Optional: mentor_email",
-      );
-    }
-
-    const results = { success: [], failed: [], skipped: [] };
-
-    for (const record of records) {
-      const { name, email, password, mentor_email } = record;
-      if (!name || !email || !password) {
-        results.failed.push({
-          email: email || "?",
-          reason: "Missing required fields",
-        });
-        continue;
-      }
-
-      if (!isEmail(email) || hasMarkup(email) || hasMarkup(name)) {
-        results.failed.push({ email: "?", reason: "Invalid name or email" });
-        continue;
-      }
-
-      const exists = await pool.query("SELECT id FROM users WHERE email = $1", [
-        email,
-      ]);
-      if (exists.rows.length > 0) {
-        results.skipped.push({ email, reason: "Already exists" });
-        continue;
-      }
-
-      const hashed = await hashPassword(password);
-      const newUser = await pool.query(
-        "INSERT INTO users (name, email, password, role) VALUES ($1, $2, $3, 'student') RETURNING id, name, email",
-        [name, email, hashed],
-      );
-      const studentId = newUser.rows[0].id;
-
-      if (mentor_email) {
-        const mentorRes = await pool.query(
-          "SELECT id FROM users WHERE email = $1 AND role = 'mentor'",
-          [mentor_email],
-        );
-        if (mentorRes.rows.length > 0) {
-          const mentorId = mentorRes.rows[0].id;
-          const assignCheck = await InterviewModel.checkAssignmentExists(
-            mentorId,
-            studentId,
-          );
-          if (assignCheck.rows.length === 0) {
-            await InterviewModel.assignStudentToMentor(mentorId, studentId);
-          }
-        }
-      }
-
-      results.success.push({ name, email });
-    }
-
-    return R.created(res, {
-      message: "Bulk registration complete.",
-      total: records.length,
-      created: results.success.length,
-      skipped: results.skipped.length,
-      failed: results.failed.length,
-      details: results,
-    });
+    return R.created(res, await registerFromCsv(req.file.buffer));
   } catch (err) {
     next(err);
   }
 };
-
 
 // ── Get single user profile ───────────────────────────────────────────────────
 const getUser = async (req, res, next) => {
@@ -306,9 +212,11 @@ module.exports = {
   getAttempts,
   getFeedback,
   saveFeedback,
-  getAssignedStudents,
-  getAllUsers,
-  getAllAssignments,
+  getMentorOverview,
+  getUsers,
+  getSummary,
+  getPeople,
+  getAssignments,
   createAssignment,
   deleteAssignment,
   bulkRegister,

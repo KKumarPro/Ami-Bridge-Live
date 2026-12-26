@@ -3,8 +3,27 @@
 const { pool } = require("../config/db");
 
 const InternshipModel = {
-  getAll: () =>
-    pool.query(`SELECT * FROM internships ORDER BY created_at DESC`),
+  /** One page of listings, plus paid and unpaid totals for the same search. */
+  getPage: async ({ search, type, activeOnly, pageSize, offset }) => {
+    const matches = `($1 = '' OR strpos(lower(company_name), lower($1)) > 0
+                       OR strpos(lower(role), lower($1)) > 0 OR strpos(lower(location), lower($1)) > 0)
+                     AND (is_active OR NOT $2::boolean)`;
+    const [page, totals] = await Promise.all([
+      pool.query(
+        `SELECT * FROM internships WHERE ${matches} AND ($3 = '' OR type = $3)
+         ORDER BY created_at DESC, internship_id DESC LIMIT $4 OFFSET $5`,
+        [search, activeOnly, type, pageSize, offset],
+      ),
+      pool.query(
+        `SELECT COUNT(*) FILTER (WHERE type = 'paid')::int AS paid,
+                COUNT(*) FILTER (WHERE type = 'unpaid')::int AS unpaid,
+                COUNT(*) FILTER (WHERE $3 = '' OR type = $3)::int AS total
+         FROM internships WHERE ${matches}`,
+        [search, activeOnly, type],
+      ),
+    ]);
+    return { items: page.rows, ...totals.rows[0] };
+  },
 
   getById: (id) =>
     pool.query(`SELECT * FROM internships WHERE internship_id = $1`, [id]),

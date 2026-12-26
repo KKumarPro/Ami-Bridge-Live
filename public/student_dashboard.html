@@ -13,10 +13,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Space+Grotesk:wght@300..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script>tailwind.config={theme:{extend:{}}};</script>
   <script src="api-client.js"></script>
+  <script src="dashboard-ui.js"></script>
     <link rel="stylesheet" href="style_student_dashboard.css" />
+  <link rel="stylesheet" href="dashboard-ui.css" />
 </head>
 
   <body>
@@ -113,7 +115,7 @@
 
       <div class="sidebar-profile">
         <div class="sidebar-avatar">
-          <img id="sidebar-avatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=User" alt="Avatar" />
+          <img id="sidebar-avatar" width="40" height="40" src="https://api.dicebear.com/7.x/avataaars/svg?seed=User" alt="Avatar" />
         </div>
         <div class="sidebar-info">
           <div class="sidebar-name" id="sidebar-user-name">Loading...</div>
@@ -179,7 +181,7 @@
           </div>
           <!-- USER CHIP -->
           <div class="user-chip" onclick="navigate('profile')" title="Go to My Profile" style="cursor:pointer;">
-            <img id="header-avatar" src="https://api.dicebear.com/7.x/initials/svg?seed=User&amp;backgroundColor=2563EB&amp;textColor=ffffff" alt="Avatar" class="user-avatar" style="width:30px;height:30px;" />
+            <img id="header-avatar" width="36" height="36" src="https://api.dicebear.com/7.x/initials/svg?seed=User&amp;backgroundColor=2563EB&amp;textColor=ffffff" alt="Avatar" class="user-avatar" style="width:30px;height:30px;" />
             <div class="text-right hidden sm:block">
               <p id="header-user-name" style="font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:13px;color:var(--fg);line-height:1.2;">Loading...</p>
               <p style="font-size:11px;color:#94A3B8;line-height:1;">Student</p>
@@ -394,11 +396,9 @@
               class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
               id="company-grid"
             >
-              <div
-                class="col-span-full flex items-center justify-center py-12 text-slate-400"
-              >
-                <i class="fas fa-spinner fa-spin text-3xl"></i>
-              </div>
+              <div class="skeleton skeleton-card" aria-hidden="true"></div>
+              <div class="skeleton skeleton-card" aria-hidden="true"></div>
+              <div class="skeleton skeleton-card" aria-hidden="true"></div>
             </div>
           </div>
 
@@ -683,11 +683,8 @@
                   ></span>
                 </div>
                 <div id="resume-list" class="space-y-3">
-                  <div
-                    class="flex items-center justify-center py-8 text-slate-400"
-                  >
-                    <i class="fas fa-spinner fa-spin text-2xl"></i>
-                  </div>
+                  <div class="skeleton skeleton-block" aria-hidden="true"></div>
+                  <div class="skeleton skeleton-block" aria-hidden="true"></div>
                 </div>
               </div>
 
@@ -723,7 +720,6 @@
                 <div class="w-full" style="height: 680px">
                   <iframe
                     id="inline-pdf-frame"
-                    src=""
                     class="w-full h-full border-0"
                     title="Resume Preview"
                     allowfullscreen
@@ -782,8 +778,8 @@
                   class="divide-y divide-slate-100 text-sm"
                 >
                   <tr>
-                    <td colspan="4" class="text-center py-6 text-slate-400">
-                      <i class="fas fa-spinner fa-spin text-2xl"></i>
+                    <td colspan="4" class="px-6 py-6">
+                      <span class="skeleton skeleton-line" aria-hidden="true"></span>
                     </td>
                   </tr>
                 </tbody>
@@ -804,9 +800,8 @@
             </p>
           </div>
           <div id="feedback-list" class="space-y-4">
-            <div class="flex items-center justify-center py-8 text-slate-400">
-              <i class="fas fa-spinner fa-spin text-2xl"></i>
-            </div>
+            <div class="skeleton skeleton-block" aria-hidden="true"></div>
+            <div class="skeleton skeleton-block" aria-hidden="true"></div>
           </div>
         </div>
 
@@ -816,7 +811,7 @@
             <div class="profile-body">
               <div class="profile-top-row">
                 <div class="profile-avatar-wrap">
-                  <img id="profile-avatar" src="" alt="Avatar" class="profile-avatar-img" />
+                  <img id="profile-avatar" width="96" height="96" alt="Avatar" class="profile-avatar-img" />
                   <div class="profile-avatar-ring"></div>
                 </div>
                 <div class="profile-identity">
@@ -911,10 +906,10 @@
               <div class="relative">
                 <i class="fas fa-search absolute left-3 top-2.5 text-slate-400 text-xs"></i>
                 <input type="text" id="intern-search" placeholder="Search role, company..."
-                  oninput="renderInternships()"
+                  oninput="searchInternships()"
                   class="border border-slate-200 rounded-xl py-2 pl-8 pr-3 text-sm focus:ring-2 focus:ring-primary outline-none w-44 bg-white shadow-sm"/>
               </div>
-              <select id="intern-filter-type" onchange="renderInternships()"
+              <select id="intern-filter-type" onchange="internshipList.load(1)"
                 class="border border-slate-200 rounded-xl py-2 px-3 text-sm focus:ring-2 focus:ring-primary outline-none bg-white shadow-sm">
                 <option value="all">All Types</option>
                 <option value="paid">Paid</option>
@@ -933,12 +928,8 @@
           </div>
 
           <!-- Cards grid -->
-          <div id="internship-grid" class="intern-grid">
-            <div class="col-span-full text-center py-16 text-slate-400">
-              <i class="fas fa-spinner fa-spin text-3xl mb-3 block text-slate-300"></i>
-              <p class="font-medium">Loading internships...</p>
-            </div>
-          </div>
+          <div id="internship-grid" class="intern-grid"></div>
+          <div id="internship-pager" class="ami-pager hidden"></div>
         </div>
       </div>
 
@@ -1121,14 +1112,14 @@
         document.getElementById("profile-avatar").src = avatarUrl;
 
         // 3. Fetch Real Data from Database
+        const internshipsLoaded = internshipList.load();
         try {
-          const [companiesRes, historyRes, resumesRes, feedbackRes, internshipsRes, streakRes, badgesRes] =
+          const [companiesRes, historyRes, resumesRes, feedbackRes, streakRes, badgesRes] =
             await Promise.all([
               fetch(`${API_BASE}/api/companies`),
               fetch(`${API_BASE}/api/student/${loggedInUser.id}/attempts`),
               fetch(`${API_BASE}/api/student/${loggedInUser.id}/resumes`),
               fetch(`${API_BASE}/api/student/${loggedInUser.id}/feedback`),
-              fetch(`${API_BASE}/api/internships`),
               fetch(`${API_BASE}/api/student/${loggedInUser.id}/streak`),
               fetch(`${API_BASE}/api/student/${loggedInUser.id}/badges`),
             ]);
@@ -1137,7 +1128,7 @@
           if (historyRes.ok) state.history = await historyRes.json();
           if (resumesRes.ok) state.resumes = await resumesRes.json();
           if (feedbackRes.ok) state.feedback = await feedbackRes.json();
-          if (internshipsRes.ok) state.internships = await internshipsRes.json();
+          await internshipsLoaded;
           
           // Load streak and badges
           if (streakRes.ok) {
@@ -1216,7 +1207,7 @@
           initCharts();
         }
         if (sectionId === "internships") {
-          renderInternships();
+          internshipList.load();
         }
       }
 
@@ -1790,6 +1781,7 @@
         xhr.open("POST", `${API_BASE}/api/student/${state.currentUser.id}/resumes`);
         xhr.withCredentials = true;
         xhr.setRequestHeader("X-Requested-With", "ami-bridge");
+        xhr.setRequestHeader("Idempotency-Key", amiIdempotencyKey(`resume:${file.name}:${file.size}:${file.lastModified}`));
         xhr.send(formData);
       }
 
@@ -1902,6 +1894,19 @@
         analyzeResume(targetId);
       }
 
+      // The server analyses in the background. This asks for the result until it is ready.
+      async function waitForAnalysis(resumeId) {
+        const giveUpAt = Date.now() + 4 * 60 * 1000;
+        while (Date.now() < giveUpAt) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          const res = await fetch(`${API_BASE}/api/resume/${resumeId}/ai-feedback`);
+          if (!res.ok) throw new Error("Could not read the result. Please try again.");
+          const data = await res.json();
+          if (data.status !== "queued" && data.status !== "running") return data;
+        }
+        throw new Error("This is taking longer than usual. Please check back in a few minutes.");
+      }
+
       async function analyzeResume(resumeId) {
         const resume = state.resumes.find((item) => item.resume_id === resumeId);
         if (!resume) {
@@ -1952,37 +1957,35 @@
             },
           );
 
-          // Handle NOT_A_RESUME — document is not a resume
-          if (res.status === 422) {
-            const errData = await res.json();
+          if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.error || "Analysis failed");
+          }
+
+          const data = await waitForAnalysis(resumeId);
+          if (state.selectedResumeId !== resumeId) return; // another resume is open now
+
+          if (data.status === "not_resume") {
             feedbackContent.innerHTML = `
               <div style="padding:24px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:14px;text-align:center;">
                 <i class="fas fa-file-circle-exclamation" style="color:#f59e0b;font-size:36px;margin-bottom:12px;display:block;"></i>
                 <p style="font-weight:700;color:var(--fg);font-size:15px;margin:0 0 6px;">Not a Resume</p>
-                <p style="font-size:13px;color:var(--fg-soft);margin:0 0 10px;">${escapeHtml(errData.message || "The uploaded PDF does not appear to be a resume or CV.")}</p>
+                <p style="font-size:13px;color:var(--fg-soft);margin:0 0 10px;">${escapeHtml(data.message || "The uploaded PDF does not appear to be a resume or CV.")}</p>
                 <p style="font-size:12px;color:var(--fg-mute);margin:0;">Please upload your actual resume/CV in PDF format.</p>
               </div>`;
             showToast("Document rejected — does not appear to be a resume.", "error");
             return;
           }
 
-          if (!res.ok) {
-            const err = await res.json();
-            throw new Error(err.error || "Analysis failed");
-          }
-
-          const data = await res.json();
-
-          // If generic fallback fired (all AI methods failed), show actual error + retry
-          if (data._generic) {
-            const isImageErr = data.summary && data.summary.toLowerCase().includes("gemini");
+          if (data.status !== "done") {
+            const isImageErr = (data.message || "").toLowerCase().includes("scanned");
             feedbackContent.innerHTML = `
               <div style="padding:24px;border-radius:14px;text-align:center;background:${isImageErr ? "rgba(234,88,12,0.1)" : "var(--surface-2)"};border:1px solid ${isImageErr ? "rgba(234,88,12,0.3)" : "var(--border)"};">
                 <i class="fas ${isImageErr ? "fa-image" : "fa-clock"}" style="font-size:36px;color:${isImageErr ? "#f97316" : "var(--fg-mute)"};margin-bottom:12px;display:block;"></i>
                 <p style="font-weight:700;color:var(--fg);font-size:15px;margin:0 0 8px;">
                   ${isImageErr ? "Image PDF Analysis Failed" : "Ami-Bridge AI Temporarily Unavailable"}
                 </p>
-                <p style="font-size:13px;color:var(--fg-soft);line-height:1.55;max-width:360px;margin:0 auto 16px;">${escapeHtml(data.summary)}</p>
+                <p style="font-size:13px;color:var(--fg-soft);line-height:1.55;max-width:360px;margin:0 auto 16px;">${escapeHtml(data.message || "The analysis could not be completed.")}</p>
                 <div style="display:flex;gap:10px;justify-content:center;">
                   <button onclick="analyzeResume(${resumeId})"
                     style="padding:8px 16px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">
@@ -1990,7 +1993,7 @@
                   </button>
                 </div>
               </div>`;
-            showToast(isImageErr ? "Image PDF analysis failed — check server logs." : "AI service busy — please try again.", "error");
+            showToast(isImageErr ? "Image PDF analysis failed — please try again." : "AI service busy — please try again.", "error");
             return;
           }
 
@@ -2120,9 +2123,12 @@
 
       async function deleteResume(id) {
         if (!confirm("Delete this resume?")) return;
+        const before = state.resumes;
+        state.resumes = before.filter((r) => r.resume_id !== id);
+        renderResumes();
         try {
-          await fetch(`${API_BASE}/api/resume/${id}`, { method: "DELETE" });
-          state.resumes = state.resumes.filter((r) => r.resume_id !== id);
+          const res = await fetch(`${API_BASE}/api/resume/${id}`, { method: "DELETE" });
+          if (!res.ok) throw new Error("Delete failed");
           // If the deleted resume was selected / being viewed, hide the score card
           if (state.selectedResumeId === id || state.lastUploadedResumeId === id) {
             const scoreCard = document.getElementById("ai-score-card");
@@ -2137,10 +2143,11 @@
             const scoreCard = document.getElementById("ai-score-card");
             if (scoreCard) scoreCard.classList.add("hidden");
           }
-          renderResumes();
           showToast("Resume deleted.", "info");
         } catch (err) {
-          showToast("Delete failed.", "error");
+          state.resumes = before;
+          renderResumes();
+          showToast("Could not delete the resume. It is back in your list.", "error");
         }
       }
 
@@ -2391,30 +2398,33 @@
         showToast("Application email is missing for this listing.", "error");
       }
 
-      function renderInternships() {
+      const internshipList = amiPagedList({
+        url: (page) => amiListUrl("/api/internships", {
+          page,
+          search: document.getElementById("intern-search").value.trim(),
+          type: document.getElementById("intern-filter-type").value,
+        }),
+        pager: "internship-pager",
+        placeholder: () => (document.getElementById("internship-grid").innerHTML = amiSkeleton("card", 6)),
+        failed: () => (document.getElementById("internship-grid").innerHTML =
+          '<p class="col-span-full text-center py-10 text-red-500">Could not load internships. Please try again.</p>'),
+        render: renderInternships,
+      });
+      const searchInternships = amiDebounce(() => internshipList.load(1));
+
+      function renderInternships({ items, total, paid, unpaid }) {
+        state.internships = items;
         const grid    = document.getElementById("internship-grid");
         const statsBar= document.getElementById("intern-stats-bar");
-        const search  = (document.getElementById("intern-search")?.value || "").toLowerCase();
-        const type    = document.getElementById("intern-filter-type")?.value || "all";
-
-        const all      = state.internships.filter(i => i.is_active !== false);
-        const filtered = all.filter(i => {
-          const mType   = type === "all" || i.type === type;
-          const mSearch = !search || i.company_name.toLowerCase().includes(search)
-            || i.role.toLowerCase().includes(search)
-            || (i.location||"").toLowerCase().includes(search);
-          return mType && mSearch;
-        });
+        const isFiltered = document.getElementById("intern-search").value.trim() || document.getElementById("intern-filter-type").value !== "all";
 
         // Stats bar
-        if (all.length > 0) {
-          statsBar.classList.remove("hidden");
-          document.getElementById("intern-stat-total").textContent   = filtered.length + " listing" + (filtered.length !== 1 ? "s" : "");
-          document.getElementById("intern-stat-paid").textContent    = all.filter(i=>i.type==="paid").length + " Paid";
-          document.getElementById("intern-stat-unpaid").textContent  = all.filter(i=>i.type==="unpaid").length + " Unpaid";
-        }
+        statsBar.classList.toggle("hidden", total === 0);
+        document.getElementById("intern-stat-total").textContent = total + " listing" + (total !== 1 ? "s" : "");
+        document.getElementById("intern-stat-paid").textContent = paid + " Paid";
+        document.getElementById("intern-stat-unpaid").textContent = unpaid + " Unpaid";
 
-        if (filtered.length === 0) {
+        if (items.length === 0) {
           grid.innerHTML = `
             <div class="col-span-full">
               <div class="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
@@ -2422,13 +2432,13 @@
                   <i class="fas fa-briefcase text-3xl text-slate-300"></i>
                 </div>
                 <p class="font-semibold text-slate-600">No internships found</p>
-                <p class="text-fg-mute text-sm mt-1">Check back later — mentors and admins add listings regularly.</p>
+                <p class="text-fg-mute text-sm mt-1">${isFiltered ? "Try another search or choose All Types." : "Check back later — mentors and admins add listings regularly."}</p>
               </div>
             </div>`;
           return;
         }
 
-        grid.innerHTML = filtered.map(i => {
+        grid.innerHTML = items.map(i => {
           const isPaid     = i.type === "paid";
           const badgeCls   = isPaid ? "intern-badge-paid" : "intern-badge-unpaid";
           const badgeTxt   = isPaid ? "Paid" : "Unpaid";

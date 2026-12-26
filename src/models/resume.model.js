@@ -18,11 +18,9 @@ const ResumeModel = {
       [studentId]
     ),
 
-  findById: (resumeId) =>
+  findForSuggestion: (resumeId) =>
     pool.query(
-      `SELECT r.*, u.name AS student_name
-       FROM resumes r JOIN users u ON r.student_id = u.id
-       WHERE r.resume_id = $1`,
+      "SELECT u.name, r.gemini_feedback FROM resumes r JOIN users u ON r.student_id = u.id WHERE r.resume_id = $1",
       [resumeId]
     ),
 
@@ -38,32 +36,26 @@ const ResumeModel = {
   delete: (resumeId) =>
     pool.query("DELETE FROM resumes WHERE resume_id = $1", [resumeId]),
 
-  saveAIFeedback: (resumeId, feedbackJSON, score, targetRole = null) =>
-    pool.query(
-      "UPDATE resumes SET gemini_feedback = $1, gemini_score = $2, target_role = COALESCE($4, target_role) WHERE resume_id = $3",
-      [feedbackJSON, score, resumeId, targetRole]
-    ),
-
   getAIFeedback: (resumeId) =>
     pool.query(
-      "SELECT gemini_feedback, gemini_score, target_role FROM resumes WHERE resume_id = $1",
+      `SELECT gemini_feedback, gemini_score, target_role, analysis_status, analysis_error,
+              analysis_attempts, analysis_locked_until
+       FROM resumes WHERE resume_id = $1`,
       [resumeId]
     ),
 
-  findByStudentIds: (studentIds) =>
-    pool.query(
-      `SELECT resume_id, student_id, resume_name, upload_date, target_role, file_data, gemini_feedback, gemini_score
-       FROM resumes WHERE student_id = ANY($1::int[]) ORDER BY upload_date DESC`,
-      [studentIds]
-    ),
-
-  findAllWithStudents: () =>
+  /** One page of analysed resumes, for one mentor's students or (mentorId null) for everyone. */
+  getAnalysisPage: ({ mentorId, pageSize, offset }) =>
     pool.query(
       `SELECT r.resume_id, r.student_id, r.resume_name, r.upload_date, r.target_role,
-              r.file_data, r.gemini_feedback, r.gemini_score,
-              u.name AS student_name, u.email AS student_email
+              r.gemini_feedback, r.gemini_score, r.analysis_status,
+              u.name AS student_name, u.email AS student_email,
+              COUNT(*) OVER()::int AS total,
+              COUNT(*) FILTER (WHERE r.analysis_status IN ('queued', 'running') AND r.analysis_attempts < 3) OVER()::int AS pending
        FROM resumes r JOIN users u ON r.student_id = u.id
-       ORDER BY r.upload_date DESC`
+       WHERE $1::int IS NULL OR r.student_id IN (SELECT student_id FROM mentor_assignments WHERE mentor_id = $1::int)
+       ORDER BY r.upload_date DESC, r.resume_id DESC LIMIT $2 OFFSET $3`,
+      [mentorId, pageSize, offset]
     ),
 };
 

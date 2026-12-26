@@ -1,0 +1,49 @@
+/* Shared by the three dashboards. Loaded after each dashboard's own stylesheet. */
+
+
+.skeleton {
+  display: block;
+  border-radius: 8px;
+  background: var(--surface-2, #e2e8f0);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.skeleton-line  { height: 14px; width: 80%; }
+.skeleton-block { height: 64px; }
+.skeleton-card  { height: 190px; border-radius: 16px; }
+@keyframes skeleton-pulse { 50% { opacity: 0.45; } }
+
+.ami-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 14px 16px;
+  font-size: 13px;
+  color: var(--fg-soft);
+}
+.ami-pager.hidden { display: none; }
+.ami-pager button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 600;
+}
+.ami-pager button:disabled { opacity: 0.4; cursor: default; }
+
+/* Round icons keep their shape next to long labels */
+.w-14.h-14 { flex-shrink: 0; }
+
+/* The first load of a chart must not push the page down */
+.chart-box { position: relative; height: 260px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
