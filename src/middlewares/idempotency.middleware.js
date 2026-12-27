@@ -1,6 +1,6 @@
 "use strict";
 
-const { pool } = require("../config/db");
+const { systemPool: pool } = require("../config/db");
 const logger = require("../utils/logger");
 
 /**

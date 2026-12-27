@@ -5,7 +5,9 @@ const ctrl = require("../controllers/interview.controller");
 const { validateRegister } = require("../validators/auth.validator");
 const authCtrl = require("../controllers/auth.controller");
 const { idempotent } = require("../middlewares/idempotency.middleware");
+const { requireFeature } = require("../services/feature.service");
 const {
+  validId,
   requireAuth,
   requireRole,
   requireSelf,
@@ -23,7 +25,7 @@ router.delete("/questions/:id", adminOnly, ctrl.deleteQuestion);
 
 // Quizzes. The right answers leave the server only in a review, after submission.
 router.get("/quizzes", studentOnly, ctrl.getQuizzes);
-router.post("/quizzes/:companyId/start", studentOnly, ctrl.startQuiz);
+router.post("/quizzes/:companyId/start", studentOnly, requireFeature("quizzes"), ctrl.startQuiz);
 router.put("/quiz-sessions/:id", studentOnly, ctrl.saveAnswers);
 router.post("/quiz-sessions/:id/submit", studentOnly, ctrl.submitQuiz);
 
@@ -51,6 +53,6 @@ router.post("/admin/users", adminOnly, idempotent, validateRegister, authCtrl.cr
 // Admin — assignments
 router.get("/admin/assignments", adminOnly, ctrl.getAssignments);
 router.post("/admin/assignments", adminOnly, idempotent, ctrl.createAssignment);
-router.delete("/admin/assignments/:id", adminOnly, ctrl.deleteAssignment);
+router.delete("/admin/assignments/:id", adminOnly, (req, res, next) => validId(req, res, next, req.params.id), ctrl.deleteAssignment);
 
 module.exports = router;

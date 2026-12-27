@@ -1,9 +1,9 @@
 "use strict";
 
-const UserModel = require("../models/user.model");
 const InterviewModel = require("../models/interview.model");
 const ResumeModel = require("../models/resume.model");
-const { readSession, endSession, passwordFingerprint } = require("../utils/session");
+const { requestContext } = require("../utils/logger");
+const session = require("../services/session.service");
 const { badRequest, unauthorized, forbidden, notFound } = require("../utils/response");
 
 const parseId = (value) => (/^[1-9]\d{0,9}$/.test(String(value)) ? Number(value) : null);
@@ -13,17 +13,10 @@ const parseId = (value) => (/^[1-9]\d{0,9}$/.test(String(value)) ? Number(value)
  * changes and deleted accounts take effect immediately.
  */
 const requireAuth = async (req, res, next) => {
-  const session = readSession(req);
-  if (!session) return unauthorized(res, "Please sign in.");
-
-  const result = await UserModel.findForSession(session.userId);
-  const user = result.rows[0];
-  if (!user || passwordFingerprint(user.password) !== session.pwf) {
-    endSession(res);
-    return unauthorized(res, "Your session has expired. Please sign in again.");
-  }
-
-  req.user = { id: Number(user.id), name: user.name, role: user.role };
+  const user = await session.getUser(req, res);
+  if (!user) return unauthorized(res, "Please sign in.");
+  req.user = user;
+  requestContext.getStore().user = req.user; // from here on, queries run with this user's rights
   next();
 };
 
@@ -74,8 +67,12 @@ const requireResumeAccess = async (req, res, next) => {
   next();
 };
 
+/** Refuses anything but a plain id in the given route parameters. Use as router.param handler. */
+const validId = (req, res, next, value) => (parseId(value) ? next() : badRequest(res, "Invalid id"));
+
 module.exports = {
   parseId,
+  validId,
   canAccessStudent,
   requireAuth,
   requireRole,

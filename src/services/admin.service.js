@@ -5,7 +5,7 @@ const { pool } = require("../config/db");
 /** Numbers for the admin overview, counted by the database instead of from full lists. */
 const getSummary = async () => {
   const [counts, days] = await Promise.all([
-    pool.query(
+    pool.read(
       `SELECT
          (SELECT COUNT(*) FROM users WHERE role = 'student')::int AS students,
          (SELECT COUNT(*) FROM users WHERE role = 'mentor')::int  AS mentors,

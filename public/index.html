@@ -1,4 +1,4 @@
-﻿<!-- Landing Page -->
+<!-- Landing Page -->
 
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -7,6 +7,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ami-Bridge | Bridge Campus to Corporate</title>
     <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="stylesheet" href="base.css" />
+    <script src="api-client.js"></script>
+    <script defer src="keyboard.js"></script>
+    <script defer src="home.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -40,7 +44,7 @@
       <a
         href="#"
         class="nav-brand"
-        onclick="scrollTo({ top: 0, behavior: 'smooth' })"
+        data-onclick="scrollToTop()"
       >
         <div class="nav-mark">A</div>
         <span>Ami-Bridge</span>
@@ -73,14 +77,14 @@
         <button
           type="button"
           class="btn btn-ghost btn-sm"
-          onclick="openAuth('login')"
+          data-onclick="openAuth('login')"
         >
           Sign in
         </button>
         <button
           type="button"
           class="btn btn-primary btn-sm"
-          onclick="openAuth('signup')"
+          data-onclick="openAuth('signup')"
         >
           Get started
         </button>
@@ -110,14 +114,14 @@
             <button
               type="button"
               class="btn btn-primary btn-lg"
-              onclick="openAuth('signup')"
+              data-onclick="openAuth('signup')"
             >
               <i class="fas fa-rocket"></i> Start for free
             </button>
             <button
               type="button"
               class="btn btn-ghost btn-lg"
-              onclick="openAuth('login')"
+              data-onclick="openAuth('login')"
             >
               <i class="fas fa-sign-in-alt"></i> Sign in
             </button>
@@ -378,7 +382,7 @@
             <li><span class="bullet"></span>Local internship applications</li>
             <li><span class="bullet"></span>Mentor feedback view</li>
           </ul>
-          <button type="button" class="role-cta" onclick="openAuth('signup')">
+          <button type="button" class="role-cta" data-onclick="openAuth('signup')">
             Get started
             <i class="fas fa-arrow-right"></i>
           </button>
@@ -402,7 +406,7 @@
             <li><span class="bullet"></span>Post local internships</li>
             <li><span class="bullet"></span>Performance analytics</li>
           </ul>
-          <button type="button" class="role-cta" onclick="openAuth('login')">
+          <button type="button" class="role-cta" data-onclick="openAuth('login')">
             Mentor sign in
             <i class="fas fa-arrow-right"></i>
           </button>
@@ -427,7 +431,7 @@
             <li><span class="bullet"></span>Bulk CSV registration</li>
             <li><span class="bullet"></span>Platform analytics</li>
           </ul>
-          <button type="button" class="role-cta" onclick="openAuth('login')">
+          <button type="button" class="role-cta" data-onclick="openAuth('login')">
             Admin access
             <i class="fas fa-arrow-right"></i>
           </button>
@@ -616,14 +620,14 @@
           <button
             type="button"
             class="btn btn-primary btn-lg"
-            onclick="openAuth('signup')"
+            data-onclick="openAuth('signup')"
           >
             <i class="fas fa-rocket"></i> Start free today
           </button>
           <button
             type="button"
             class="btn btn-ghost btn-lg"
-            onclick="openAuth('login')"
+            data-onclick="openAuth('login')"
           >
             <i class="fas fa-sign-in-alt"></i> Sign in
           </button>
@@ -651,18 +655,12 @@
             <a href="terms.html">Terms</a>
             <a
               href="#"
-              onclick="
-                openAuth('login');
-                return false;
-              "
+              data-onclick="openAuth('login'); return false;"
               >Sign in</a
             >
             <a
               href="#"
-              onclick="
-                openAuth('signup');
-                return false;
-              "
+              data-onclick="openAuth('signup'); return false;"
               >Register</a
             >
           </div>
@@ -678,12 +676,12 @@
       hidden
       inert
       aria-hidden="true"
-      onclick="closeAuthOnBackdropClick(event)"
+      data-onclick="closeAuthOnBackdropClick(event)"
     >
       <div id="auth-box">
         <div class="auth-header">
           <div class="auth-brand">Ami-Bridge</div>
-          <button type="button" class="auth-close" onclick="closeAuth()">
+          <button type="button" class="auth-close" data-onclick="closeAuth()" aria-label="Close">
             <i class="fas fa-times"></i>
           </button>
         </div>
@@ -693,7 +691,7 @@
               type="button"
               class="auth-tab is-active"
               id="tab-login"
-              onclick="toggleAuth('login')"
+              data-onclick="toggleAuth('login')"
             >
               Sign in
             </button>
@@ -701,7 +699,7 @@
               type="button"
               class="auth-tab"
               id="tab-signup"
-              onclick="toggleAuth('signup')"
+              data-onclick="toggleAuth('signup')"
             >
               Create account
             </button>
@@ -710,9 +708,9 @@
           <div class="auth-forms-wrap">
             <!-- LOGIN -->
             <div id="login-panel" class="auth-panel auth-visible">
-              <form onsubmit="handleLogin(event)">
+              <form data-onsubmit="handleLogin(event)">
                 <div class="field">
-                  <label>Email address</label>
+                  <label for="login-email">Email address</label>
                   <input
                     type="email"
                     id="login-email"
@@ -721,7 +719,7 @@
                   />
                 </div>
                 <div class="field">
-                  <label>Password</label>
+                  <label for="login-password">Password</label>
                   <input
                     type="password"
                     id="login-password"
@@ -731,7 +729,7 @@
                   <button
                     type="button"
                     class="auth-forgot-link"
-                    onclick="openForgotPassword()"
+                    data-onclick="openForgotPassword()"
                   >
                     Forgot password?
                   </button>
@@ -745,9 +743,46 @@
                 <button
                   type="button"
                   class="auth-link"
-                  onclick="toggleAuth('signup')"
+                  data-onclick="toggleAuth('signup')"
                 >
                   Create one free
+                </button>
+              </p>
+            </div>
+
+            <!-- SECOND STEP: a code from the authenticator app -->
+            <div id="code-panel" class="auth-panel auth-hidden">
+              <p class="auth-forgot-intro">
+                Open your authenticator app and enter the 6-digit code for Ami-Bridge.
+              </p>
+              <form data-onsubmit="handleLoginCode(event)">
+                <div class="field">
+                  <label for="code-input">Code</label>
+                  <input
+                    type="text"
+                    id="code-input"
+                    placeholder="123456"
+                    autocomplete="one-time-code"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    maxlength="12"
+                    required
+                  />
+                </div>
+                <button type="submit" class="auth-submit">
+                  <span>Sign in</span>
+                </button>
+              </form>
+              <p class="auth-swap">
+                Lost your phone? Enter one of your recovery codes instead, or ask an admin for help.
+              </p>
+              <p class="auth-swap">
+                <button
+                  type="button"
+                  class="auth-link"
+                  data-onclick="toggleAuth('login')"
+                >
+                  Back to sign in
                 </button>
               </p>
             </div>
@@ -757,9 +792,9 @@
               <p class="auth-forgot-intro">
                 Enter the email on your account and we'll get you a reset link.
               </p>
-              <form onsubmit="handleForgotPassword(event)">
+              <form data-onsubmit="handleForgotPassword(event)">
                 <div class="field">
-                  <label>Email address</label>
+                  <label for="forgot-email">Email address</label>
                   <input
                     type="email"
                     id="forgot-email"
@@ -785,7 +820,7 @@
                 <button
                   type="button"
                   class="auth-link"
-                  onclick="toggleAuth('login')"
+                  data-onclick="toggleAuth('login')"
                 >
                   Back to sign in
                 </button>
@@ -797,9 +832,9 @@
               <p class="auth-forgot-intro">
                 Choose a new password for your account.
               </p>
-              <form onsubmit="handleResetPassword(event)">
+              <form data-onsubmit="handleResetPassword(event)">
                 <div class="field">
-                  <label>New password</label>
+                  <label for="reset-password">New password</label>
                   <input
                     type="password"
                     id="reset-password"
@@ -809,7 +844,7 @@
                   />
                 </div>
                 <div class="field">
-                  <label>Confirm new password</label>
+                  <label for="reset-password-confirm">Confirm new password</label>
                   <input
                     type="password"
                     id="reset-password-confirm"
@@ -829,9 +864,9 @@
               <p class="auth-forgot-intro">
                 We sent a 6-digit verification code to your email. Enter it below to activate your account.
               </p>
-              <form onsubmit="handleVerifySignup(event)">
+              <form data-onsubmit="handleVerifySignup(event)">
                 <div class="field">
-                  <label>Email address</label>
+                  <label for="verify-email">Email address</label>
                   <input
                     type="email"
                     id="verify-email"
@@ -840,7 +875,7 @@
                   />
                 </div>
                 <div class="field">
-                  <label>Verification code</label>
+                  <label for="verify-otp">Verification code</label>
                   <input
                     type="text"
                     id="verify-otp"
@@ -848,6 +883,7 @@
                     inputmode="numeric"
                     maxlength="6"
                     pattern="[0-9]{6}"
+                    data-hint="Enter the 6 digits from the email."
                     required
                   />
                 </div>
@@ -860,7 +896,7 @@
                 <button
                   type="button"
                   class="auth-link"
-                  onclick="handleResendVerification()"
+                  data-onclick="handleResendVerification()"
                 >
                   Resend code
                 </button>
@@ -870,7 +906,7 @@
                 <button
                   type="button"
                   class="auth-link"
-                  onclick="toggleAuth('login')"
+                  data-onclick="toggleAuth('login')"
                 >
                   Back to sign in
                 </button>
@@ -879,9 +915,9 @@
 
             <!-- SIGNUP -->
             <div id="signup-panel" class="auth-panel auth-hidden">
-              <form onsubmit="handleSignup(event)">
+              <form data-onsubmit="handleSignup(event)">
                 <div class="field">
-                  <label>Full name</label>
+                  <label for="signup-name">Full name</label>
                   <input
                     type="text"
                     id="signup-name"
@@ -890,7 +926,7 @@
                   />
                 </div>
                 <div class="field">
-                  <label>Email address</label>
+                  <label for="signup-email">Email address</label>
                   <input
                     type="email"
                     id="signup-email"
@@ -899,7 +935,7 @@
                   />
                 </div>
                 <div class="field">
-                  <label>Password</label>
+                  <label for="signup-password">Password</label>
                   <input
                     type="password"
                     id="signup-password"
@@ -920,7 +956,7 @@
                 <button
                   type="button"
                   class="auth-link"
-                  onclick="toggleAuth('login')"
+                  data-onclick="toggleAuth('login')"
                 >
                   Sign in
                 </button>
@@ -931,680 +967,7 @@
       </div>
     </div>
 
-    <script src="api-client.js"></script>
-    <script>
-      // ── CURSOR GLOW ──────────────────────────────────────────────────
-      (function () {
-        const glow = document.getElementById("cursor-glow");
-        if (!glow) return;
-        let rx = 0,
-          ry = 0,
-          cx = window.innerWidth / 2,
-          cy = window.innerHeight / 2;
-        const lerp = (a, b, t) => a + (b - a) * t;
-        document.addEventListener("mousemove", (e) => {
-          rx = e.clientX;
-          ry = e.clientY;
-        });
-        (function loop() {
-          cx = lerp(cx, rx, 0.09);
-          cy = lerp(cy, ry, 0.09);
-          glow.style.transform = `translate3d(${cx - 250}px,${cy - 250}px,0)`;
-          requestAnimationFrame(loop);
-        })();
-      })();
-
-      // ── THEME TOGGLE ─────────────────────────────────────────────────
-      (function () {
-        const root = document.documentElement;
-        const btn = document.getElementById("theme-toggle-btn");
-        const saved = localStorage.getItem("ami-theme") || "dark";
-        root.setAttribute("data-theme", saved);
-        if (!btn) return;
-        btn.addEventListener("click", () => {
-          const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-          root.setAttribute("data-theme", next);
-          localStorage.setItem("ami-theme", next);
-        });
-      })();
-
-      // ── NAV SCROLL ───────────────────────────────────────────────────
-      const navbar = document.getElementById("navbar");
-      if (navbar) {
-        window.addEventListener("scroll", () => {
-          navbar.classList.toggle("scrolled", window.scrollY > 30);
-        });
-      }
-
-      // ── TRUST MARQUEE ────────────────────────────────────────────────
-      const marqueeItems = [
-        ["mq-dot-blue", "AI Resume Analysis"],
-        ["mq-dot-violet", "Groq LLM · Gemini Vision"],
-        ["mq-dot-emerald", "ATS Score Checker"],
-        ["mq-dot-amber", "Local Internships"],
-        ["mq-dot-rose", "Interview Practice"],
-        ["mq-dot-blue", "Mentor Feedback"],
-        ["mq-dot-violet", "Bulk CSV Registration"],
-        ["mq-dot-emerald", "Company Q&A Bank"],
-      ];
-      (function renderMarquee() {
-        const track = document.getElementById("mq-track");
-        if (!track) return;
-        const fragment = document.createDocumentFragment();
-        [...marqueeItems, ...marqueeItems].forEach(([dotClass, label]) => {
-          const pill = document.createElement("div");
-          pill.className = "mq-pill";
-          const dot = document.createElement("div");
-          dot.className = `mq-dot ${dotClass}`;
-          pill.append(dot, document.createTextNode(label));
-          fragment.appendChild(pill);
-        });
-        track.replaceChildren(fragment);
-      })();
-
-      // ── SCROLL REVEAL ────────────────────────────────────────────────
-      const revealObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((e) => {
-            if (e.isIntersecting) {
-              e.target.classList.add("in");
-              revealObserver.unobserve(e.target);
-            }
-          });
-        },
-        { threshold: 0.08 },
-      );
-      document
-        .querySelectorAll(".reveal,.reveal-r")
-        .forEach((el) => revealObserver.observe(el));
-
-      // ── STAT COUNTERS ────────────────────────────────────────────────
-      const counterObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((e) => {
-            if (!e.isIntersecting) return;
-            const el = e.target;
-            const tgt = Number(el.dataset.target || 0);
-            if (!tgt) return;
-            const suffix = el.dataset.suffix || (tgt >= 100 ? "+" : "");
-            let cur = 0;
-            const step = Math.max(1, Math.ceil(tgt / 60));
-            const t = setInterval(() => {
-              cur = Math.min(cur + step, tgt);
-              const v = tgt >= 1000 ? Math.round(cur / 1000) + "k" : cur;
-              el.textContent = v + suffix;
-              if (cur >= tgt) clearInterval(t);
-            }, 22);
-            counterObserver.unobserve(el);
-          });
-        },
-        { threshold: 0.5 },
-      );
-      document
-        .querySelectorAll("[data-target]")
-        .forEach((el) => counterObserver.observe(el));
-
-      // ── AUTH MODAL ───────────────────────────────────────────────────
-      const modal = document.getElementById("auth-modal");
-      const box = document.getElementById("auth-box");
-      const lp = document.getElementById("login-panel");
-      const sp = document.getElementById("signup-panel");
-      const fp = document.getElementById("forgot-panel");
-      const rp = document.getElementById("reset-panel");
-      const vp = document.getElementById("verify-panel");
-      const tLogin = document.getElementById("tab-login");
-      const tSignup = document.getElementById("tab-signup");
-      const authTabs = document.querySelector(".auth-tabs");
-      const isVisible = "auth-visible";
-      const isHidden = "auth-hidden";
-      const authTransitionMs = 360;
-      let authCloseTimer = null;
-      const allAuthPanels = () => [lp, sp, fp, rp, vp].filter(Boolean);
-
-      function setAuthOpen(open) {
-        if (!modal || !box) return;
-        if (authCloseTimer) {
-          clearTimeout(authCloseTimer);
-          authCloseTimer = null;
-        }
-        if (open) {
-          modal.hidden = false;
-          modal.removeAttribute("inert");
-          modal.setAttribute("aria-hidden", "false");
-        }
-        modal.style.opacity = open ? "1" : "0";
-        modal.style.pointerEvents = open ? "auto" : "none";
-        box.style.transform = open ? "scale(1)" : "scale(.95)";
-        if (!open) {
-          modal.setAttribute("inert", "");
-          modal.setAttribute("aria-hidden", "true");
-          authCloseTimer = setTimeout(() => {
-            modal.hidden = true;
-          }, authTransitionMs);
-        }
-      }
-      function openAuth(type = "login") {
-        setAuthOpen(true);
-        document.body.style.overflow = "hidden";
-        toggleAuth(type);
-      }
-      function closeAuth() {
-        setAuthOpen(false);
-        document.body.style.overflow = "";
-      }
-      function closeAuthOnBackdropClick(event) {
-        if (event.target === modal) closeAuth();
-      }
-      /** Show exactly one auth panel, hide the rest, with a fade transition */
-      function showAuthPanel(panelToShow) {
-        allAuthPanels().forEach((panel) => {
-          if (panel === panelToShow) return;
-          if (panel.classList.contains(isVisible)) {
-            panel.classList.remove(isVisible);
-            panel.classList.add(isHidden);
-          }
-        });
-        setTimeout(() => {
-          panelToShow.classList.remove(isHidden);
-          panelToShow.classList.add(isVisible);
-        }, 130);
-      }
-      function toggleAuth(type = "login") {
-        // Tabs only make sense for login/signup — hide them for forgot/reset
-        if (authTabs) {
-          authTabs.style.display = (type === "login" || type === "signup") ? "" : "none";
-        }
-        if (type === "login") {
-          tLogin?.classList.add("is-active");
-          tSignup?.classList.remove("is-active");
-          showAuthPanel(lp);
-        } else if (type === "signup") {
-          tSignup?.classList.add("is-active");
-          tLogin?.classList.remove("is-active");
-          showAuthPanel(sp);
-        } else if (type === "forgot") {
-          showAuthPanel(fp);
-        } else if (type === "reset") {
-          showAuthPanel(rp);
-        } else if (type === "verify") {
-          showAuthPanel(vp);
-        }
-      }
-      function openVerifyPanel(email) {
-        const verifyEmail = document.getElementById("verify-email");
-        const verifyOtp = document.getElementById("verify-otp");
-        if (verifyEmail) verifyEmail.value = email || window.__pendingVerifyEmail || "";
-        if (verifyOtp) verifyOtp.value = "";
-        window.__pendingVerifyEmail = email || window.__pendingVerifyEmail || "";
-        toggleAuth("verify");
-      }
-      function openForgotPassword() {
-        // Pre-fill with whatever email was typed on the login form
-        const loginEmail = document.getElementById("login-email")?.value || "";
-        const forgotEmailInput = document.getElementById("forgot-email");
-        if (forgotEmailInput) forgotEmailInput.value = loginEmail;
-        const devBox = document.getElementById("forgot-dev-box");
-        if (devBox) devBox.hidden = true;
-        toggleAuth("forgot");
-      }
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeAuth();
-      });
-      setAuthOpen(false);
-
-      // ── TOAST ────────────────────────────────────────────────────────
-      const getCssVar = (v) =>
-        getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-
-      function showToast(message, type = "info") {
-        const container = document.getElementById("toast-container");
-        if (!container) return;
-        const colors = {
-          success: {
-            bg: "rgba(16,185,129,.15)",
-            border: "rgba(16,185,129,.3)",
-            icon: "fa-check-circle",
-            color: getCssVar("--c-emerald-1"),
-          },
-          error: {
-            bg: "rgba(244,63,94,.15)",
-            border: "rgba(244,63,94,.3)",
-            icon: "fa-exclamation-circle",
-            color: getCssVar("--c-rose"),
-          },
-          info: {
-            bg: "rgba(37,99,235,.15)",
-            border: "rgba(37,99,235,.3)",
-            icon: "fa-info-circle",
-            color: getCssVar("--c-blue-1"),
-          },
-        };
-        const c = colors[type] || colors.info;
-        const toast = document.createElement("div");
-        toast.style.cssText = `background:${c.bg};border:1px solid ${c.border};color:var(--fg);backdrop-filter:blur(14px);`;
-        const icon = document.createElement("i");
-        icon.className = `fas ${c.icon}`;
-        icon.style.cssText = `color:${c.color};font-size:15px;`;
-        const text = document.createElement("span");
-        text.textContent = message;
-        toast.append(icon, text);
-        container.appendChild(toast);
-        setTimeout(() => {
-          toast.style.opacity = "0";
-          toast.style.transform = "translateX(20px)";
-          toast.style.transition = "all .3s ease";
-          setTimeout(() => toast.remove(), 300);
-        }, 3200);
-      }
-
-      // ── API ──────────────────────────────────────────────────────────
-      const API_BASE = window.AMI_API_BASE;
-      const DASHBOARD_BY_ROLE = {
-        admin: "admin_dashboard.html",
-        mentor: "mentor_dashboard.html",
-        student: "student_dashboard.html",
-      };
-
-      function getInputValue(id) {
-        const el = document.getElementById(id);
-        return el ? el.value.trim() : "";
-      }
-
-      function getDashboardPath(role) {
-        return DASHBOARD_BY_ROLE[role] || DASHBOARD_BY_ROLE.student;
-      }
-
-      function saveSession(data) {
-        localStorage.setItem("ami_user", JSON.stringify(data));
-      }
-
-      function setSubmitLoading(button, text) {
-        const original = button.innerHTML;
-        button.innerHTML = `<i class="fas fa-spinner fa-spin"></i>&nbsp;${text}`;
-        button.disabled = true;
-        return () => {
-          button.innerHTML = original;
-          button.disabled = false;
-        };
-      }
-
-      async function parseResponseData(response) {
-        const rawText = await response.text();
-        if (!rawText) return {};
-        try {
-          return JSON.parse(rawText);
-        } catch {
-          return null;
-        }
-      }
-
-      async function submitAuth(event, config) {
-        event.preventDefault();
-        const submitBtn = event.target.querySelector("button[type='submit']");
-        if (!submitBtn) return;
-        const restoreSubmit = setSubmitLoading(submitBtn, config.loadingText);
-        try {
-          const response = await fetch(API_BASE + config.endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(config.payload),
-          });
-          const data = await parseResponseData(response);
-          if (!data) {
-            showToast(
-              "Server error. Please ensure the backend is running.",
-              "error",
-            );
-            restoreSubmit();
-            return;
-          }
-          if (!response.ok) {
-            showToast(data.error || config.errorText, "error");
-            restoreSubmit();
-            return;
-          }
-          saveSession(data);
-          const successText =
-            typeof config.successText === "function"
-              ? config.successText(data)
-              : config.successText;
-          showToast(successText, "success");
-          setTimeout(() => {
-            location.href = getDashboardPath(data.role);
-          }, 800);
-        } catch (err) {
-          console.error(err);
-          showToast("Network error. Cannot reach the server.", "error");
-          restoreSubmit();
-        }
-      }
-
-      async function handleLogin(e) {
-        e.preventDefault();
-        const email = getInputValue("login-email").toLowerCase();
-        const password = document.getElementById("login-password")?.value || "";
-        if (!email || !password) {
-          showToast("Please enter email and password.", "error");
-          return;
-        }
-
-        const form = e.target;
-        const btn = form.querySelector(".auth-submit");
-        const origHTML = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = "<span>Signing in…</span>";
-
-        try {
-          const res = await fetch(API_BASE + "/api/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
-          });
-          const data = await res.json().catch(() => ({}));
-
-          if (res.status === 403 && data.code === "EMAIL_NOT_VERIFIED") {
-            window.__pendingVerifyEmail = email;
-            openVerifyPanel(email);
-            showToast("Please verify your email before signing in.", "info");
-            return;
-          }
-
-          if (!res.ok) throw new Error(data.error || "Login failed.");
-
-          saveSession(data);
-          showToast("Login successful! Redirecting…", "success");
-          setTimeout(() => {
-            location.href = getDashboardPath(data.role);
-          }, 800);
-        } catch (err) {
-          console.error(err);
-          showToast(err.message || "Network error. Cannot reach the server.", "error");
-        } finally {
-          btn.disabled = false;
-          btn.innerHTML = origHTML;
-        }
-      }
-
-      async function handleSignup(e) {
-        e.preventDefault();
-        const name = getInputValue("signup-name");
-        const email = getInputValue("signup-email").toLowerCase();
-        const password = document.getElementById("signup-password")?.value || "";
-        if (!name || !email || !password) {
-          showToast("Please fill all required signup fields.", "error");
-          return;
-        }
-        if (password.length < 8) {
-          showToast("Password must be at least 8 characters.", "error");
-          return;
-        }
-
-        const form = e.target;
-        const btn = form.querySelector(".auth-submit");
-        const origHTML = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = "<span>Creating…</span>";
-
-        try {
-          const res = await fetch(API_BASE + "/api/auth/register", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email, password, role: "student" }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || "Signup failed.");
-
-          window.__pendingVerifyEmail = email;
-          openVerifyPanel(email);
-
-          if (data.emailSent) {
-            showToast("We sent a verification code to your email.", "success");
-          } else {
-            showToast(
-              "Account created, but the verification email could not be sent right now. Use resend code.",
-              "error",
-            );
-          }
-        } catch (err) {
-          console.error(err);
-          showToast(err.message || "Network error. Cannot reach the server.", "error");
-        } finally {
-          btn.disabled = false;
-          btn.innerHTML = origHTML;
-        }
-      }
-
-      async function handleVerifySignup(e) {
-        e.preventDefault();
-        const email = getInputValue("verify-email").toLowerCase();
-        const otp = getInputValue("verify-otp");
-        if (!email || !otp) {
-          showToast("Please enter your email and verification code.", "error");
-          return;
-        }
-        const form = e.target;
-        const btn = form.querySelector(".auth-submit");
-        const origHTML = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = "<span>Verifying…</span>";
-
-        try {
-          const res = await fetch(API_BASE + "/api/auth/verify-email", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, otp }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || "Verification failed.");
-
-          window.__pendingVerifyEmail = null;
-          showToast("Email verified! You can sign in now.", "success");
-          setTimeout(() => toggleAuth("login"), 700);
-          const loginEmail = document.getElementById("login-email");
-          if (loginEmail) loginEmail.value = email;
-        } catch (err) {
-          showToast(err.message || "Verification failed.", "error");
-        } finally {
-          btn.disabled = false;
-          btn.innerHTML = origHTML;
-        }
-      }
-
-      async function handleResendVerification() {
-        const email = getInputValue("verify-email").toLowerCase() || window.__pendingVerifyEmail || "";
-        if (!email) {
-          showToast("Please enter your email first.", "error");
-          return;
-        }
-
-        try {
-          const res = await fetch(API_BASE + "/api/auth/resend-verification", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || "Could not resend code.");
-
-          if (data.devMode && data.otp) {
-            showToast(`Dev code: ${data.otp}`, "info");
-          } else {
-            showToast("A new verification code has been sent.", "success");
-          }
-        } catch (err) {
-          showToast(err.message || "Could not resend code.", "error");
-        }
-      }
-
-      async function handleForgotPassword(e) {
-        e.preventDefault();
-        const email = getInputValue("forgot-email").toLowerCase();
-        if (!email) {
-          showToast("Please enter your email.", "error");
-          return;
-        }
-        const form = e.target;
-        const btn = form.querySelector(".auth-submit");
-        const origHTML = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = "<span>Sending\u2026</span>";
-
-        try {
-          const res = await fetch(API_BASE + "/api/auth/forgot-password", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || "Something went wrong.");
-
-          if (data.devMode && data.resetLink) {
-            const link = data.resetLink;
-            const devBox = document.getElementById("forgot-dev-box");
-            const devLink = document.getElementById("forgot-dev-link");
-            devLink.href = link;
-            devLink.textContent = link;
-            devBox.hidden = false;
-            showToast("Reset link generated below.", "success");
-          } else {
-            showToast(
-              "If that email has an account, a reset link is on its way.",
-              "success",
-            );
-          }
-        } catch (err) {
-          showToast(err.message, "error");
-        } finally {
-          btn.disabled = false;
-          btn.innerHTML = origHTML;
-        }
-      }
-
-      async function handleResetPassword(e) {
-        e.preventDefault();
-        const password = document.getElementById("reset-password")?.value || "";
-        const confirmPw = document.getElementById("reset-password-confirm")?.value || "";
-        const token = window.__resetToken;
-
-        if (!token) {
-          showToast("Missing or invalid reset link.", "error");
-          return;
-        }
-        if (password.length < 8) {
-          showToast("Password must be at least 8 characters.", "error");
-          return;
-        }
-        if (password !== confirmPw) {
-          showToast("Passwords do not match.", "error");
-          return;
-        }
-
-        const form = e.target;
-        const btn = form.querySelector(".auth-submit");
-        const origHTML = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = "<span>Resetting\u2026</span>";
-
-        try {
-          const res = await fetch(API_BASE + "/api/auth/reset-password", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ token, password }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || "Reset failed.");
-
-          showToast("Password reset! Please sign in with your new password.", "success");
-          const url = new URL(window.location.href);
-          url.searchParams.delete("reset_token");
-          window.history.replaceState({}, "", url.toString());
-          window.__resetToken = null;
-          setTimeout(() => toggleAuth("login"), 900);
-        } catch (err) {
-          showToast(err.message, "error");
-        } finally {
-          btn.disabled = false;
-          btn.innerHTML = origHTML;
-        }
-      }
-
-      // Auto-open the reset panel if the page was loaded via a reset link
-      (function checkForResetToken() {
-        const params = new URLSearchParams(window.location.search);
-        const token = params.get("reset_token");
-        if (token) {
-          window.__resetToken = token;
-          openAuth("reset");
-        }
-      })();
-    </script>
   
-    <script>
-      /* ── LANDING PAGE MOBILE NAV DRAWER ──────────────────────────── */
-      (function () {
-        if (window.innerWidth > 768) return;
-
-        var nav = document.querySelector(".nav");
-        if (!nav) return;
-
-        /* Create drawer */
-        var drawer = document.createElement("div");
-        drawer.className = "mob-nav-drawer";
-        drawer.innerHTML = [
-          '<div class="mob-nav-drawer__head">',
-            '<div class="mob-nav-drawer__brand">',
-              '<div class="nav-mark">A</div>',
-              '<span>Ami-Bridge</span>',
-            '</div>',
-            '<button class="mob-nav-drawer__close" id="mob-nav-close" aria-label="Close menu">',
-              '<i class="fas fa-times"></i>',
-            '</button>',
-          '</div>',
-          '<div class="mob-nav-drawer__links">',
-            '<a href="#features" onclick="closeMobNav()"><i class="fas fa-robot"></i> Features</a>',
-            '<a href="#numbers"  onclick="closeMobNav()"><i class="fas fa-chart-line"></i> Impact</a>',
-            '<a href="#roles"    onclick="closeMobNav()"><i class="fas fa-users"></i> Roles</a>',
-            '<a href="#how"      onclick="closeMobNav()"><i class="fas fa-map-signs"></i> How it works</a>',
-          '</div>',
-          '<div class="mob-nav-drawer__actions">',
-            '<button type="button" class="btn btn-ghost" onclick="closeMobNav(); openAuth(\'login\')">Sign in</button>',
-            '<button type="button" class="btn btn-primary" onclick="closeMobNav(); openAuth(\'signup\')">Get started</button>',
-          '</div>',
-        ].join("");
-        document.body.appendChild(drawer);
-
-        /* Overlay */
-        var ov = document.createElement("div");
-        ov.style.cssText = "display:none;position:fixed;inset:0;z-index:199;background:rgba(0,0,0,0.5);backdrop-filter:blur(3px);";
-        document.body.appendChild(ov);
-
-        window.closeMobNav = function () {
-          drawer.classList.remove("mob-open");
-          ov.style.display = "none";
-          document.body.style.overflow = "";
-        };
-        ov.addEventListener("click", closeMobNav);
-
-        /* Hamburger */
-        var ham = document.createElement("button");
-        ham.className = "nav-hamburger";
-        ham.setAttribute("aria-label", "Open menu");
-        ham.innerHTML = '<i class="fas fa-bars"></i>';
-        nav.appendChild(ham);
-
-        ham.addEventListener("click", function () {
-          drawer.classList.add("mob-open");
-          ov.style.display = "block";
-          document.body.style.overflow = "hidden";
-        });
-
-        document.getElementById("mob-nav-close").addEventListener("click", closeMobNav);
-
-        window.addEventListener("resize", function () {
-          if (window.innerWidth > 768) closeMobNav();
-        });
-      })();
-    </script>
   </body>
 
 </html>

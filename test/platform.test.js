@@ -7,7 +7,7 @@ const { start, sql, waitFor, queries, db } = require("./setup");
 const { createBreaker } = require("../src/utils/circuitBreaker");
 const { readDatabase, writeDatabase } = require("../scripts/backup-lib");
 const latency = require("../src/services/latency.service");
-const migrations = require("../src/config/migrations");
+const migrations = require("../src/migrations");
 
 let call, login, server, admin, mentor, student;
 before(async () => {
@@ -73,12 +73,12 @@ test("mentor overview uses the same number of queries for any number of students
 });
 
 test("bulk register: batched, linked to mentors, bad rows reported", async () => {
-  const csv = "name,email,password,mentor_email\nJo,jo@x.io,pass456,mentor@x.io\nJo,jo@x.io,pass456,\nSam,s1@x.io,pass456,\n<b>,b@x.io,p,\nZed,,p,\nKit,Kit@X.io,pass456,nobody@x.io\nKit,kit@x.io,pass456,\n";
+  const csv = "name,email,password,mentor_email\nJo,jo@x.io,password456,mentor@x.io\nJo,jo@x.io,password456,\nSam,s1@x.io,password456,\n<b>,b@x.io,password456,\nShort,short@x.io,pass456,\nZed,,p,\nKit,Kit@X.io,password456,nobody@x.io\nKit,kit@x.io,password456,\n";
   const form = new FormData();
   form.append("csvFile", new Blob([csv], { type: "text/csv" }), "a.csv");
   const from = queries.length;
   const r = await call("POST", "/api/admin/bulk-register", { as: mentor, form });
-  assert.deepEqual([r.status, r.data.created, r.data.skipped, r.data.failed], [201, 2, 3, 2]);
+  assert.deepEqual([r.status, r.data.created, r.data.skipped, r.data.failed], [201, 2, 3, 3]);
   assert.ok(queries.length - from < 8);
   const link = await sql("SELECT mentor_id FROM mentor_assignments m JOIN users u ON u.id = m.student_id WHERE u.email = 'jo@x.io'");
   assert.deepEqual(link, [{ mentor_id: 2 }]);

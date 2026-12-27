@@ -1,16 +1,58 @@
 "use strict";
 
-// Runs only when the number stored in schema_version is lower than this one.
-// To change the schema: add to SQL below, keep it safe to run twice, raise VERSION.
-// Only add things. The previous deployment keeps using this database after a rollback.
-const VERSION = 3;
+// The whole schema as it was when numbered migrations began. The first tables (users, companies,
+// interview_questions, student_attempts, mentor_feedback, mentor_assignments, resumes) are older.
 
 const questions = JSON.stringify(require("../data/questions")).replace(/'/g, "''");
 
-const SQL = `
-  -- Two instances starting together take turns
-  SELECT pg_advisory_xact_lock(72651001);
+// Row level security: which rows a signed-in user may touch. db.js sets who is asking.
+const ME = "(SELECT NULLIF(current_setting('app.user_id', TRUE), '')::int)";
+const IS_ADMIN = "(SELECT current_setting('app.user_role', TRUE) = 'admin')";
+/** The student themselves, their mentor, or an admin. */
+const seesStudent = (column) =>
+  `${IS_ADMIN} OR ${column} = ${ME} OR ${column} IN (SELECT student_id FROM mentor_assignments WHERE mentor_id = ${ME})`;
 
+const policy = (table, name, rule) => `
+  ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;
+  DROP POLICY IF EXISTS ${name} ON ${table};
+  CREATE POLICY ${name} ON ${table} ${rule};`;
+
+const ROW_SECURITY = `
+  DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN CREATE ROLE app_user NOLOGIN; END IF;
+  END $$;
+  GRANT app_user TO CURRENT_USER;
+
+  -- Only what signed-in requests need. Roles, emails and passwords in users can't be changed this way.
+  GRANT USAGE ON SCHEMA public TO app_user;
+  GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_user;
+  GRANT SELECT ON users, badge_types TO app_user;
+  GRANT INSERT, UPDATE (name, course, college, phone, city, verification_otp, verification_otp_expires) ON users TO app_user;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON companies, interview_questions, internships, resumes, mentor_assignments TO app_user;
+  GRANT SELECT, INSERT, UPDATE ON quiz_sessions, user_streaks TO app_user;
+  GRANT SELECT, INSERT ON student_attempts, attempt_details, mentor_feedback, user_badges TO app_user;
+  GRANT SELECT (user_id, enabled_at) ON two_factor TO app_user;
+  ${policy("resumes", "own_student", `USING (${seesStudent("student_id")})`)}
+  ${policy("student_attempts", "own_student", `USING (${seesStudent("student_id")})`)}
+  ${policy("quiz_sessions", "own_student", `USING (${seesStudent("student_id")})`)}
+  ${policy("user_streaks", "own_student", `USING (${seesStudent("user_id")})`)}
+  ${policy("user_badges", "own_student", `USING (${seesStudent("user_id")})`)}
+  ${policy("attempt_details", "read", "FOR SELECT USING (attempt_id IN (SELECT attempt_id FROM student_attempts))")}
+  -- Saved in the same statement as its attempt, which the check can't see yet
+  ${policy("attempt_details", "add", "FOR INSERT WITH CHECK (TRUE)")}
+  ${policy("mentor_feedback", "own", `USING (${IS_ADMIN} OR student_id = ${ME} OR mentor_id = ${ME}) WITH CHECK (${IS_ADMIN} OR mentor_id = ${ME})`)}
+  ${policy("mentor_assignments", "read", `FOR SELECT USING (student_id = ${ME} OR mentor_id = ${ME})`)}
+  ${policy("mentor_assignments", "manage", `USING (${IS_ADMIN})`)}
+  ${policy("two_factor", "own", `FOR SELECT USING (${IS_ADMIN} OR user_id = ${ME})`)}
+  ${policy("users", "own", `FOR UPDATE USING (${IS_ADMIN} OR id = ${ME})`)}
+  ${policy("users", "add", `FOR INSERT WITH CHECK (${IS_ADMIN})`)}
+  -- Also the names of your mentor, your students and whoever wrote you feedback
+  ${policy("users", "read", `FOR SELECT USING (${IS_ADMIN} OR id = ${ME}
+    OR id IN (SELECT student_id FROM mentor_assignments) OR id IN (SELECT mentor_id FROM mentor_assignments)
+    OR id IN (SELECT mentor_id FROM mentor_feedback))`)}
+`;
+
+const SQL = `
   ALTER TABLE resumes ADD COLUMN IF NOT EXISTS resume_name  VARCHAR(255);
   ALTER TABLE resumes ADD COLUMN IF NOT EXISTS file_data    TEXT;
   ALTER TABLE resumes ADD COLUMN IF NOT EXISTS file_type    VARCHAR(100);
@@ -198,9 +240,41 @@ const SQL = `
     ('Interview Ready', 'Assigned to mentor', 'handshake', 'indigo', 'mentor_assigned')
   ON CONFLICT (name) DO NOTHING;
 
-  CREATE TABLE IF NOT EXISTS schema_version (id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1), version INT NOT NULL);
-  INSERT INTO schema_version (id, version) VALUES (1, ${VERSION})
-    ON CONFLICT (id) DO UPDATE SET version = GREATEST(schema_version.version, EXCLUDED.version);
+  -- Two-step sign-in. The secret is encrypted and the recovery codes are hashed.
+  CREATE TABLE IF NOT EXISTS two_factor (
+    user_id        INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    secret         TEXT NOT NULL,
+    enabled_at     TIMESTAMPTZ,
+    last_step      BIGINT NOT NULL DEFAULT 0,
+    recovery_codes TEXT[] NOT NULL DEFAULT '{}'
+  );
+
+  -- One row per kind of error, with a counter
+  CREATE TABLE IF NOT EXISTS error_log (
+    error_id    SERIAL PRIMARY KEY,
+    fingerprint CHAR(64) NOT NULL UNIQUE,
+    source      VARCHAR(10) NOT NULL,
+    place       VARCHAR(200) NOT NULL,
+    message     TEXT NOT NULL,
+    stack       TEXT,
+    request_id  VARCHAR(40),
+    release     VARCHAR(40),
+    count       INT NOT NULL DEFAULT 1,
+    first_seen  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    resolved_at TIMESTAMPTZ,
+    alerted_at  TIMESTAMPTZ
+  );
+  CREATE INDEX IF NOT EXISTS idx_error_log_seen ON error_log (last_seen DESC);
+
+  -- Switches set by an admin. A feature without a row is on.
+  CREATE TABLE IF NOT EXISTS feature_flags (
+    key        VARCHAR(50) PRIMARY KEY,
+    enabled    BOOLEAN NOT NULL,
+    updated_by INT REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  ${ROW_SECURITY}
 `;
 
-module.exports = { VERSION, SQL };
+module.exports = SQL;

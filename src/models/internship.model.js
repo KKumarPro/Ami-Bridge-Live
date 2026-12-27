@@ -8,6 +8,7 @@ const InternshipModel = {
     const matches = `($1 = '' OR strpos(lower(company_name), lower($1)) > 0
                        OR strpos(lower(role), lower($1)) > 0 OR strpos(lower(location), lower($1)) > 0)
                      AND (is_active OR NOT $2::boolean)`;
+    const read = activeOnly ? pool.read : pool.query; // mentors must see their own change at once
     const [page, totals] = await Promise.all([
       pool.query(
         `SELECT * FROM internships WHERE ${matches} AND ($3 = '' OR type = $3)

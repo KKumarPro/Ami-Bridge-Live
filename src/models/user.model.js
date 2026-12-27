@@ -20,8 +20,7 @@ const UserModel = {
       [id]
     ),
 
-  findForSession: (id) =>
-    pool.query("SELECT id, name, role, password FROM users WHERE id = $1", [id]),
+  findPassword: (id) => pool.query("SELECT password FROM users WHERE id = $1", [id]),
 
   updatePasswordHash: (id, hashedPassword) =>
     pool.query("UPDATE users SET password = $1 WHERE id = $2", [hashedPassword, id]),
@@ -37,8 +36,9 @@ const UserModel = {
   /** One page of users. total counts every match, not just this page. */
   getPage: ({ search, role, pageSize, offset }) =>
     pool.query(
-      `SELECT id, name, email, role, email_verified, created_at, COUNT(*) OVER()::int AS total
-       FROM users
+      `SELECT id, name, email, role, email_verified, created_at, t.enabled_at IS NOT NULL AS two_factor,
+              COUNT(*) OVER()::int AS total
+       FROM users LEFT JOIN two_factor t ON t.user_id = id
        WHERE ($1 = '' OR strpos(lower(name), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0)
          AND ($2 = '' OR role = $2)
        ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4`,
@@ -68,17 +68,17 @@ const UserModel = {
 
   findByResetToken: (token) =>
     pool.query(
-      `SELECT id, name, email, reset_token_expires FROM users
-       WHERE reset_token = $1`,
+      "SELECT id FROM users WHERE reset_token = $1 AND reset_token_expires > NOW()",
       [token]
     ),
 
-  resetPassword: (id, hashedPassword) =>
+  /** Works once: it also removes the token. */
+  resetPassword: (token, hashedPassword) =>
     pool.query(
       `UPDATE users
        SET password = $1, reset_token = NULL, reset_token_expires = NULL
-       WHERE id = $2 RETURNING id, name, email`,
-      [hashedPassword, id]
+       WHERE reset_token = $2 AND reset_token_expires > NOW() RETURNING id, name, email`,
+      [hashedPassword, token]
     ),
 
   setVerificationOtp: (email, hashedOtp, expiresAt) =>

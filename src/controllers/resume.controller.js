@@ -13,6 +13,10 @@ const upload = async (req, res, next) => {
     if (!req.file.buffer.subarray(0, 1024).includes("%PDF-")) {
       return R.badRequest(res, "Only PDF files are accepted.");
     }
+    // A CV has no use for these: they start programs, run code or carry other files
+    if (/\/(Launch|JavaScript|JS|EmbeddedFile|RichMedia)\b/.test(req.file.buffer.toString("latin1"))) {
+      return R.badRequest(res, "This PDF contains scripts or attached files. Please export your CV as a plain PDF and try again.");
+    }
     req.file.mimetype = "application/pdf";
     req.file.originalname = req.file.originalname.replace(/[<>"'`\\\r\n]/g, "_");
 

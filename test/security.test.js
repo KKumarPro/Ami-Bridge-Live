@@ -3,7 +3,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { start, sql, pdf, db } = require("./setup");
-const migrations = require("../src/config/migrations");
+const migrations = require("../src/migrations");
 
 let call, login, server, admin, mentor, otherMentor, student, otherStudent;
 before(async () => {
@@ -78,15 +78,18 @@ test("users act only as themselves", async () => {
 
 test("bad ids and database errors reveal nothing", async () => {
   assert.equal((await call("GET", "/api/student/4'%20OR%201=1/attempts", { as: admin })).status, 400);
-  const broken = await call("POST", "/api/admin/assignments", { as: admin, body: { mentor_id: "abc", student_id: 4 } });
+  assert.equal((await call("POST", "/api/admin/assignments", { as: admin, body: { mentor_id: "abc", student_id: 4 } })).status, 400);
+  await sql("ALTER TABLE mentor_assignments RENAME TO gone");
+  const broken = await call("GET", "/api/admin/assignments", { as: admin });
+  await sql("ALTER TABLE gone RENAME TO mentor_assignments");
   assert.equal(broken.status, 500);
-  assert.equal(broken.data.error, "Internal server error");
+  assert.equal(broken.data.error, "Something went wrong on our side. Please try again.");
 });
 
 test("capital letters and spaces in an email do not matter", async () => {
   assert.equal((await login(" S1@X.io ")).status, 200);
   const again = await call("POST", "/api/auth/register", { body: { name: "N", email: "S1@x.IO", password: "password123", role: "student" } });
-  assert.deepEqual([again.status, again.data.error], [400, "User already exists"]);
+  assert.deepEqual([again.status, again.data.error], [400, "This email already has an account. Sign in instead."]);
   await sql("UPDATE users SET email = 'S2@X.io' WHERE email = 's2@x.io'"); // an account from before
   await db.exec(migrations.SQL);
   assert.equal((await login("s2@x.io")).status, 200);

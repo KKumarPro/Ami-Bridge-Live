@@ -459,9 +459,42 @@ Users, assignments, internships and analysed resumes come in pages: send `page` 
 - `npm run backup` saves the whole database to `backups/` and keeps the newest 14. These files hold personal data: never commit or share them.
 - `npm run restore -- backups/<file>` restores into the **empty** database in `RESTORE_DATABASE_URL`. It never touches `DATABASE_URL`.
 
+- `npm run build:css` rebuilds `public/tailwind.css`. Run it after using a new Tailwind class in a page.
+
+### **Staging**
+
+Every branch other than `main` gets its own Vercel preview, marked "Test site". Previews use `STAGING_DATABASE_URL` and refuse to start without it, so they can never touch live data. Try a change on the `staging` branch, then merge it into `main`.
+
+### **Watching the site**
+
+- **Admin dashboard > System** lists errors from the server and from visitors' browsers, and has a switch for each feature. A switch works within 10 seconds.
+- With `ALERT_EMAIL` set, new server errors are mailed at once (at most one mail per 15 minutes) and browser errors once a day.
+- `.github/workflows/uptime.yml` checks `/api/health` every hour, and GitHub mails you if it fails. GitHub pauses scheduled checks after 60 days without a commit; turn them on again under Actions.
+
+### **Who can see what**
+
+The database enforces it as well as the app: queries for a signed-in user run as the `app_user` role, and the policies in `src/migrations/004-baseline.js` decide which rows it sees. A new table with personal data needs a `GRANT` and a policy in its migration. Use `systemPool` or `asSystem` only for work no user is behind.
+
+### **Changing the database**
+
+Add a numbered file to `src/migrations/` and list it in `index.js`. It is applied once, by itself, when the new version of the site starts, and `schema_history` records it. Never edit a migration that is already live.
+
+### **Writing pages**
+
+- Colours, fonts and corners come from `public/base.css`. Use its variables, not new colour codes.
+- The Content-Security-Policy blocks code inside HTML. Write `data-onclick="save(4)"` instead of `onclick`, and put scripts in a file.
+- Wrap each part of a page in `amiPart(box, task)`: when it fails, only that part shows an error with a Try again button.
+
+### **Many users**
+
+- Vercel starts more instances by itself when there is more traffic. An instance that is full answers "try again" quickly, and the browser retries.
+- Resumes go to Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set. `npm run backup` then covers the database but **not** those files.
+- `DATABASE_REPLICA_URL` sends reports to a Neon read replica. It pays off once the main database is busy, not before.
+- `npm run load-test` measures how many visitors one instance can serve, on a throwaway database on this computer.
+
 ### **After each deployment**
 
-`.github/workflows/deploy-check.yml` checks `/api/health` and puts the previous deployment back if it fails. In the GitHub repository settings, add the variable `SITE_URL` and the secret `VERCEL_TOKEN` (plus the variable `VERCEL_SCOPE` for a team). Without the token it only reports the failure.
+`.github/workflows/deploy-check.yml` checks `/api/health` and puts the previous deployment back if it fails. In the GitHub repository settings, add the secret `VERCEL_TOKEN` (plus the variable `VERCEL_SCOPE` for a team). Without the token it only reports the failure.
 
 ---
 

@@ -7,6 +7,9 @@ const { hashPassword, verifyPassword, needsRehash } = require("../utils/password
 const UserModel = require("../models/user.model");
 const streakService = require("./streak.service");
 const emailService = require("./email.service");
+const session = require("./session.service");
+const twoFactor = require("./twoFactor.service");
+const { createChallenge, readChallenge, passwordFingerprint } = require("../utils/challenge");
 const { runInBackground } = require("../utils/background");
 
 // Codes and reset links may only be shown in the browser on a developer's
@@ -21,8 +24,9 @@ const hashResetToken = (token) =>
 const register = async (name, email, password, role) => {
   const existing = await UserModel.findByEmail(email);
   if (existing.rows.length > 0) {
-    const err = new Error("User already exists");
+    const err = new Error("This email already has an account. Sign in instead.");
     err.status = 400;
+    err.field = "email";
     throw err;
   }
 
@@ -49,6 +53,7 @@ const register = async (name, email, password, role) => {
   };
 };
 
+/** Returns the user's profile, or { challenge } when the account also needs a code. */
 const login = async (email, password) => {
   const result = await UserModel.findByEmail(email);
   if (result.rows.length === 0) {
@@ -84,13 +89,18 @@ const login = async (email, password) => {
     }
   }
 
+  if (await twoFactor.isEnabled(user.id)) return { challenge: createChallenge(user.id, passwordHash) };
+  return completeLogin(user);
+};
+
+const completeLogin = async (user) => {
   try {
     await streakService.updateStreakOnLogin(user.id);
   } catch (e) {
     // Non-fatal - don't fail login if streak update fails
   }
 
-  const profile = {
+  return {
     id:      user.id,
     name:    user.name,
     email:   user.email,
@@ -100,7 +110,20 @@ const login = async (email, password) => {
     phone:   user.phone   || "",
     city:    user.city    || "",
   };
-  return { profile, passwordHash };
+};
+
+/** Second step: a code from the authenticator app, or a recovery code. */
+const loginWithCode = async (challenge, code) => {
+  const claim = readChallenge(challenge);
+  const email = claim && (await UserModel.findById(claim.userId)).rows[0]?.email;
+  const user = email && (await UserModel.findByEmail(email)).rows[0];
+  if (!user || passwordFingerprint(user.password) !== claim.pwf) {
+    throw Object.assign(new Error("This took too long. Please sign in again."), { status: 400, code: "START_AGAIN" });
+  }
+  if (!(await twoFactor.useCode(user.id, code))) {
+    throw Object.assign(new Error("That code is not right, or it was already used. Try the newest one."), { status: 400, field: "code" });
+  }
+  return completeLogin(user);
 };
 
 const verifySignupOtp = async (email, otp) => {
@@ -215,21 +238,15 @@ const resetPassword = async (token, newPassword) => {
     err.status = 400;
     throw err;
   }
-  const result = await UserModel.findByResetToken(hashResetToken(token));
-  if (result.rows.length === 0) {
-    const err = new Error("Invalid or expired reset link. Please request a new one.");
-    err.status = 400;
-    throw err;
-  }
-  const user = result.rows[0];
-  if (!user.reset_token_expires || new Date(user.reset_token_expires) < new Date()) {
-    const err = new Error("This reset link has expired. Please request a new one.");
-    err.status = 400;
-    throw err;
-  }
+  const invalid = () =>
+    Object.assign(new Error("This reset link was already used or has expired. Please request a new one."), { status: 400 });
+  const tokenHash = hashResetToken(token);
+  if (!(await UserModel.findByResetToken(tokenHash)).rows.length) throw invalid();
 
-  const hashed = await hashPassword(newPassword);
-  await UserModel.resetPassword(user.id, hashed);
+  // The update looks for the token again, so of two requests at once only one succeeds
+  const user = (await UserModel.resetPassword(tokenHash, await hashPassword(newPassword))).rows[0];
+  if (!user) throw invalid();
+  await session.endAll(user.id);
 
   return { id: user.id, name: user.name, email: user.email };
 };
@@ -237,6 +254,7 @@ const resetPassword = async (token, newPassword) => {
 module.exports = {
   register,
   login,
+  loginWithCode,
   verifySignupOtp,
   resendSignupOtp,
   forgotPassword,

@@ -1,0 +1,42 @@
+# Checks the live site every hour. A failure makes GitHub email you, and rings your phone if the
+# secret NTFY_TOPIC is set: install the free app ntfy, subscribe to a long random topic name and
+# save the same name as the secret. Vercel replaces
+# crashed instances itself, so a short problem is over before the last try here.
+# Hourly, because each check wakes the database and Neon's free plan limits its hours.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://ami-bridge-live.vercel.app' }}
+    steps:
+      - run: |
+          for attempt in 1 2 3 4; do
+            code=$(curl -s -o health.json -w '%{http_code}' --max-time 30 "$SITE_URL/api/health" || true)
+            echo "Attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          cat health.json || true
+          echo "::error::$SITE_URL is not healthy"
+          exit 1
+
+      - name: Ring the phone
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -n "$NTFY_TOPIC" ]; then
+            curl -s --max-time 20 -H "Title: Ami-Bridge is down" -H "Priority: urgent" -H "Tags: rotating_light" \
+              -H "Click: $SITE_URL" -d "The site did not answer 4 checks in a row." "https://ntfy.sh/$NTFY_TOPIC" > /dev/null
+          fi

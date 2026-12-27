@@ -1,9 +1,11 @@
 "use strict";
 
-const { pool } = require("../config/db");
+const { systemPool: pool } = require("../config/db");
 const env = require("../config/env");
 const analysis = require("../services/analysis.service");
+const errorLog = require("../services/errorLog.service");
 const latency = require("../services/latency.service");
+const session = require("../services/session.service");
 const { sendMail } = require("../services/email.service");
 const logger = require("../utils/logger");
 
@@ -12,6 +14,8 @@ const cleanUp = async () => {
   await pool.query("DELETE FROM idempotency_keys WHERE created_at < NOW() - INTERVAL '1 day'");
   await pool.query("DELETE FROM quiz_sessions WHERE expires_at < NOW() - INTERVAL '7 days'");
   await pool.query("DELETE FROM latency_buckets WHERE hour < NOW() - INTERVAL '30 days'");
+  await errorLog.cleanUp();
+  await session.cleanUp();
 };
 
 const alertOnSlowEndpoints = async () => {
@@ -30,7 +34,7 @@ const alertOnSlowEndpoints = async () => {
 
 /** Every step may run twice or late without harm: Vercel cron timing is best effort. */
 const runDailyJob = async () => {
-  const steps = { cleanUp, alertOnSlowEndpoints, analyseWaitingResumes: analysis.catchUp };
+  const steps = { cleanUp, alertOnSlowEndpoints, alertOnNewErrors: () => errorLog.alertNew({ includeBrowser: true }), analyseWaitingResumes: analysis.catchUp };
   const failed = [];
   for (const [name, step] of Object.entries(steps)) {
     try {
@@ -38,6 +42,7 @@ const runDailyJob = async () => {
     } catch (err) {
       failed.push(name);
       logger.error(`[Daily] ${name} failed:`, err.message);
+      await errorLog.record({ place: `Daily job: ${name}`, message: err.message, stack: err.stack });
     }
   }
   return { ok: failed.length === 0, failed };

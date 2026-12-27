@@ -4,7 +4,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { start, sql } = require("./setup");
 const bank = require("../src/data/questions");
-const migrations = require("../src/config/migrations");
+const migrations = require("../src/migrations");
 const { runDailyJob } = require("../src/jobs/daily.job");
 
 let call, server, admin, student, otherStudent, mentor, otherMentor;

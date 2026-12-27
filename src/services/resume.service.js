@@ -4,7 +4,8 @@ const ResumeModel = require("../models/resume.model");
 const analysis = require("./analysis.service");
 const badgeService = require("./badge.service");
 const { generateMentorSuggestion } = require("./ai.service");
-const { processUploadedFile, base64ToBuffer } = require("./file.service");
+const storage = require("./storage.service");
+const { runInBackground } = require("../utils/background");
 const { toPage } = require("../utils/pagination");
 
 function normalizeTargetRole(targetRole) {
@@ -13,24 +14,30 @@ function normalizeTargetRole(targetRole) {
   return role.length > 120 ? role.slice(0, 120) : role;
 }
 
+const MAX_RESUMES = 20;
+
 // ── Upload ───────────────────────────────────────────────────────────────────
 const uploadResume = async (file, studentId, targetRole) => {
   const normalizedRole = normalizeTargetRole(targetRole);
 
-  // 1. Process the uploaded file
-  const { base64, filePath } = await processUploadedFile(file, studentId);
+  if ((await ResumeModel.countByStudent(studentId)).rows[0].count >= MAX_RESUMES) {
+    throw Object.assign(new Error(`You can keep ${MAX_RESUMES} resumes. Delete an old one first.`), { status: 400 });
+  }
+
+  // 1. The PDF goes to the file store, or into the database when there is none
+  const fileKey = storage.enabled() ? await storage.save(file.buffer, studentId) : null;
+  const fileData = fileKey ? null : file.buffer.toString("base64");
 
   // 2. Save first, analyze after upload from the dedicated endpoint.
   // This keeps upload fast and prevents client-side upload timeouts
   // for scanned/image-based PDFs that need slower vision models.
-  const result = await ResumeModel.create(
-    studentId,
-    file.originalname,
-    filePath,
-    base64,
-    file.mimetype,
-    normalizedRole,
-  );
+  let result;
+  try {
+    result = await ResumeModel.create(studentId, file.originalname.slice(-255), fileKey, fileData, file.mimetype, normalizedRole);
+  } catch (err) {
+    if (fileKey) await storage.remove(fileKey).catch(() => {}); // no file without its resume
+    throw err;
+  }
 
   await badgeService.awardResumeUploaded(studentId);
 
@@ -69,14 +76,14 @@ const getResumeFile = async (resumeId) => {
     err.status = 404;
     throw err;
   }
-  const { resume_name, file_data, file_type } = result.rows[0];
-  if (!file_data) {
+  const { resume_name, file_data, file_key, file_type } = result.rows[0];
+  if (!file_data && !file_key) {
     const err = new Error("Resume file not available");
     err.status = 404;
     throw err;
   }
   return {
-    buffer: base64ToBuffer(file_data),
+    buffer: file_key ? await storage.read(file_key) : Buffer.from(file_data, "base64"),
     name: resume_name,
     type: file_type,
   };
@@ -84,7 +91,8 @@ const getResumeFile = async (resumeId) => {
 
 // ── Delete ───────────────────────────────────────────────────────────────────
 const deleteResume = async (resumeId) => {
-  await ResumeModel.delete(resumeId);
+  const fileKey = (await ResumeModel.delete(resumeId)).rows[0]?.file_key;
+  if (fileKey) runInBackground("resume file removal", () => storage.remove(fileKey));
 };
 
 // ── AI Analysis ──────────────────────────────────────────────────────────────

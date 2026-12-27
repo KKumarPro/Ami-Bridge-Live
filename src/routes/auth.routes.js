@@ -3,6 +3,8 @@
 const router = require("express").Router();
 const ctrl   = require("../controllers/auth.controller");
 const { validateRegister, validateLogin } = require("../validators/auth.validator");
+const { requireFeature } = require("../services/feature.service");
+const { readChallenge } = require("../utils/challenge");
 const { rateLimit, byEmail, byIpAndEmail } = require("../middlewares/rateLimit.middleware");
 
 const MINUTE = 60_000;
@@ -11,12 +13,19 @@ const HOUR = 60 * MINUTE;
 // Per-IP limits are generous because a whole campus can share one address.
 router.post("/register",
   rateLimit({ name: "register-ip", max: 60, windowMs: HOUR }),
-  validateRegister, ctrl.register);
+  requireFeature("signup"), validateRegister, ctrl.register);
 
 router.post("/login",
   rateLimit({ name: "login-ip", max: 100, windowMs: 15 * MINUTE }),
   rateLimit({ name: "login-account", max: 10, windowMs: 15 * MINUTE, keyBy: byIpAndEmail }),
   validateLogin, ctrl.login);
+
+// Few tries per account: a code has only six digits. The challenge proves the password was right.
+router.post("/login/code",
+  rateLimit({ name: "code-ip", max: 100, windowMs: 15 * MINUTE }),
+  rateLimit({ name: "code-account", max: 5, windowMs: 15 * MINUTE,
+    keyBy: (req) => readChallenge(req.body?.challenge)?.userId ?? req.ip }),
+  ctrl.loginWithCode);
 
 router.post("/logout", ctrl.logout);
 

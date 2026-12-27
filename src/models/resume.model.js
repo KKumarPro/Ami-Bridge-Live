@@ -3,12 +3,15 @@
 const { pool } = require("../config/db");
 
 const ResumeModel = {
-  create: (studentId, resumeName, filePath, fileData, fileType, targetRole) =>
+  countByStudent: (studentId) =>
+    pool.query("SELECT COUNT(*)::int AS count FROM resumes WHERE student_id = $1", [studentId]),
+
+  create: (studentId, resumeName, fileKey, fileData, fileType, targetRole) =>
     pool.query(
-      `INSERT INTO resumes (student_id, resume_name, file_path, file_data, file_type, target_role)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO resumes (student_id, resume_name, file_path, file_key, file_data, file_type, target_role)
+       VALUES ($1, $2, COALESCE($3, 'database'), $3, $4, $5, $6)
        RETURNING resume_id, student_id, resume_name, upload_date, file_type, target_role`,
-      [studentId, resumeName, filePath, fileData, fileType, targetRole]
+      [studentId, resumeName, fileKey, fileData, fileType, targetRole]
     ),
 
   findByStudent: (studentId) =>
@@ -29,12 +32,12 @@ const ResumeModel = {
 
   findFileById: (resumeId) =>
     pool.query(
-      "SELECT resume_name, file_data, file_type FROM resumes WHERE resume_id = $1",
+      "SELECT resume_name, file_data, file_key, file_type FROM resumes WHERE resume_id = $1",
       [resumeId]
     ),
 
   delete: (resumeId) =>
-    pool.query("DELETE FROM resumes WHERE resume_id = $1", [resumeId]),
+    pool.query("DELETE FROM resumes WHERE resume_id = $1 RETURNING file_key", [resumeId]),
 
   getAIFeedback: (resumeId) =>
     pool.query(

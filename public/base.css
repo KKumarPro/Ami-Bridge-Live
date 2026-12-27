@@ -1,0 +1,136 @@
+/* Loaded first by every page: the design tokens, and the rules that make each page
+   readable and usable for everyone. Change a colour, font or corner here, not in a page. */
+
+:root {
+  --c-blue-1: #0ea5e9;
+  --c-blue-2: #2563eb;
+  --c-violet-1: #a855f7;
+  --c-violet-2: #7c3aed;
+  --c-emerald-1: #10b981;
+  --c-emerald-2: #047857;
+  --c-amber: #f59e0b;
+  --c-rose: #f43f5e;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-xl: 32px;
+  --max: 1240px;
+  --gutter: clamp(20px, 5vw, 64px);
+}
+
+/* Text colours reach a contrast of 7:1 on the page (fg, fg-soft, fg-mute) and at least
+   4.5:1 for the coloured ones, so they stay readable on a phone in sunlight. */
+:root,
+[data-theme="dark"] {
+  --bg: #020817;
+  --bg-2: #060b22;
+  --surface: rgba(18, 22, 44, 0.55);
+  --surface-2: rgba(28, 32, 58, 0.65);
+  --surface-solid: #0f1330;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --fg: #e7ecf7;
+  --fg-soft: #bdc5dc;
+  --fg-mute: #a3acc7;
+  --text-good: #4ade80;
+  --text-warn: #fbbf24;
+  --text-bad: #fb8a8a;
+  --text-info: #7cb4fc;
+  --text-violet: #c79bfb;
+  --focus: #7dd3fc;
+  --shadow-lg: 0 30px 80px -30px rgba(0, 0, 0, 0.8), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+  --shadow-md: 0 14px 36px -18px rgba(0, 0, 0, 0.55);
+  --noise-opacity: 0.045;
+  --noise-op: 0.045;
+  --grid-color: rgba(255, 255, 255, 0.035);
+  --glass-tint: rgba(255, 255, 255, 0.04);
+  --ring: rgba(110, 140, 255, 0.25);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --c-blue-1: #0369a1;
+  --c-violet-1: #7e22ce;
+  --c-emerald-1: #047857;
+  --c-amber: #b45309;
+  --c-rose: #be123c;
+  --bg: #f1f5f9;
+  --bg-2: #e2e8f0;
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-2: rgba(255, 255, 255, 0.95);
+  --surface-solid: #ffffff;
+  --border: rgba(2, 8, 23, 0.12);
+  --border-strong: rgba(2, 8, 23, 0.22);
+  --fg: #020817;
+  --fg-soft: #334155;
+  --fg-mute: #475569;
+  --text-good: #166534;
+  --text-warn: #92400e;
+  --text-bad: #991b1b;
+  --text-info: #1d4ed8;
+  --text-violet: #7e22ce;
+  --focus: #1d4ed8;
+  --shadow-lg: 0 30px 80px -30px rgba(15, 23, 42, 0.25), 0 12px 32px -16px rgba(15, 23, 42, 0.14);
+  --shadow-md: 0 14px 36px -18px rgba(15, 23, 42, 0.14);
+  --noise-opacity: 0.03;
+  --noise-op: 0.025;
+  --grid-color: rgba(2, 8, 23, 0.055);
+  --glass-tint: rgba(255, 255, 255, 0.55);
+  --ring: rgba(37, 99, 235, 0.22);
+  color-scheme: light;
+}
+@media (prefers-contrast: more) {
+  :root, [data-theme="dark"] { --fg-soft: #e7ecf7; --fg-mute: #d5dbec; --border: rgba(255, 255, 255, 0.4); --border-strong: rgba(255, 255, 255, 0.6); }
+  [data-theme="light"] { --fg-soft: #0f172a; --fg-mute: #1e293b; --border: rgba(2, 8, 23, 0.5); --border-strong: rgba(2, 8, 23, 0.7); }
+}
+
+/* Keyboard: always show where you are, only when a keyboard is used */
+:focus-visible {
+  outline: 3px solid var(--focus) !important;
+  outline-offset: 2px !important;
+}
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  padding: 12px 18px;
+  border-radius: var(--r-sm);
+  background: var(--surface-solid);
+  color: var(--fg);
+  font-weight: 700;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
+
+/* Touch: an answer the moment a finger lands, before the server has said anything */
+button, a, label, summary, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, [role="button"] { cursor: pointer; }
+button:not(:disabled):active, .btn:not(:disabled):active, [role="button"]:active { scale: 0.96; filter: brightness(0.9); }
+button:disabled { cursor: default; opacity: 0.6; }
+
+.field-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-bad);
+}
+[aria-invalid="true"] { border-color: #f43f5e !important; box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .cursor-glow { display: none !important; }
+}

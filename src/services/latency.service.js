@@ -1,6 +1,6 @@
 "use strict";
 
-const { pool } = require("../config/db");
+const { systemPool: pool } = require("../config/db");
 const { runInBackground } = require("../utils/background");
 
 // Upper edges in ms. A request is counted in the first bucket it fits.

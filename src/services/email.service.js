@@ -3,6 +3,7 @@
 const nodemailer = require("nodemailer");
 const env = require("../config/env");
 const logger = require("../utils/logger");
+const { retry } = require("../utils/retry");
 const { createBreaker } = require("../utils/circuitBreaker");
 
 const TIMEOUTS = { connectionTimeout: 8_000, greetingTimeout: 8_000, socketTimeout: 15_000 };
@@ -154,7 +155,11 @@ const sendMail = async ({ to, subject, text, html }) => {
   }
 
   await smtpBreaker.run(() =>
-    transporter.sendMail({ from: getFromAddress(), to, subject, text, html }),
+    retry(() => transporter.sendMail({ from: getFromAddress(), to, subject, text, html }), {
+      baseMs: 500,
+      // No connection, or the mail server asks to come back later
+      when: (err) => ["ECONNECTION", "EDNS"].includes(err.code) || (err.responseCode >= 400 && err.responseCode < 500),
+    }),
   );
 
   return { sent: true, devMode: false };

@@ -67,7 +67,7 @@
         <div class="quiz-card-foot">
           <span>${c.attempts ? `Best <strong>${c.best_percent ?? 0}%</strong> · ${c.attempts} ${c.attempts === 1 ? "attempt" : "attempts"}` : "Not attempted yet"}</span>
           <button type="button" class="quiz-btn ${c.in_progress ? "quiz-btn-warn" : "quiz-btn-main"}" ${c.questions ? "" : "disabled"}
-            onclick="openQuiz(${Number(c.company_id)})">${c.in_progress ? "Resume" : c.attempts ? "Practice again" : "Start"}
+            data-onclick="openQuiz(${Number(c.company_id)})">${c.in_progress ? "Resume" : c.attempts ? "Practice again" : "Start"}
             <span class="sr-only">${esc(c.company_name)} quiz</span></button>
         </div>
       </article>`).join("");
@@ -113,8 +113,8 @@
           <li>You see the right answers with explanations after you submit.</li>
         </ul>
         <div class="quiz-actions">
-          <button type="button" class="quiz-btn" onclick="closeQuizView()">Back</button>
-          <button type="button" class="quiz-btn quiz-btn-main" id="quiz-start" onclick="startQuiz(${Number(c.company_id)})">Start quiz</button>
+          <button type="button" class="quiz-btn" data-onclick="closeQuizView()">Back</button>
+          <button type="button" class="quiz-btn quiz-btn-main" id="quiz-start" data-onclick="startQuiz(${Number(c.company_id)})">Start quiz</button>
         </div>
       </div>`);
   };
@@ -180,7 +180,7 @@
       const flagged = quiz.flagged.has(i);
       const status = [isAnswered(q) ? "answered" : "not answered", flagged && "flagged"].filter(Boolean).join(", ");
       return `<button type="button" class="${isAnswered(q) ? "is-answered" : ""} ${flagged ? "is-flagged" : ""}"
-        ${i === quiz.index ? 'aria-current="true"' : ""} aria-label="Question ${i + 1}, ${status}" onclick="goToQuestion(${i})">${i + 1}</button>`;
+        ${i === quiz.index ? 'aria-current="true"' : ""} aria-label="Question ${i + 1}, ${status}" data-onclick="goToQuestion(${i})">${i + 1}</button>`;
     }).join("");
     const done = quiz.questions.filter(isAnswered).length;
     document.getElementById("quiz-progress").textContent = `${done} of ${quiz.questions.length} answered`;
@@ -204,25 +204,25 @@
             ${codeBlock(q.code)}
             ${q.options.map((option, i) => `
               <label class="quiz-option">
-                <input type="radio" name="quiz-option" value="${i}" ${String(quiz.answers[q.question_id]) === String(i) ? "checked" : ""} onchange="answerQuestion(${i})">
+                <input type="radio" name="quiz-option" value="${i}" ${String(quiz.answers[q.question_id]) === String(i) ? "checked" : ""} data-onchange="answerQuestion(${i})">
                 <span class="quiz-letter" aria-hidden="true">${LETTERS[i]}</span><span>${esc(option)}</span>
               </label>`).join("")}
           </fieldset>
           <div class="quiz-actions">
-            <button type="button" class="quiz-btn" ${quiz.index ? "" : "disabled"} onclick="goToQuestion(${quiz.index - 1})">Previous</button>
-            <button type="button" class="quiz-btn" onclick="clearAnswer()">Clear</button>
-            <button type="button" class="quiz-btn" aria-pressed="${quiz.flagged.has(quiz.index)}" onclick="flagQuestion()"><i class="fas fa-flag" aria-hidden="true"></i> Flag</button>
+            <button type="button" class="quiz-btn" ${quiz.index ? "" : "disabled"} data-onclick="goToQuestion(${quiz.index - 1})">Previous</button>
+            <button type="button" class="quiz-btn" data-onclick="clearAnswer()">Clear</button>
+            <button type="button" class="quiz-btn" aria-pressed="${quiz.flagged.has(quiz.index)}" data-onclick="flagQuestion()"><i class="fas fa-flag" aria-hidden="true"></i> Flag</button>
             ${last
-              ? '<button type="button" class="quiz-btn quiz-btn-main" onclick="confirmSubmit()">Submit</button>'
-              : `<button type="button" class="quiz-btn quiz-btn-main" onclick="goToQuestion(${quiz.index + 1})">Next</button>`}
+              ? '<button type="button" class="quiz-btn quiz-btn-main" data-onclick="confirmSubmit()">Submit</button>'
+              : `<button type="button" class="quiz-btn quiz-btn-main" data-onclick="goToQuestion(${quiz.index + 1})">Next</button>`}
           </div>
         </div>
         <aside class="panel-card quiz-side">
           <h3>Questions</h3>
           <div class="quiz-palette" id="quiz-palette"></div>
           <ul class="quiz-legend"><li class="is-answered">Answered</li><li>Not answered</li><li class="is-flagged">Flagged</li></ul>
-          <button type="button" class="quiz-btn quiz-btn-main" onclick="confirmSubmit()">Submit quiz</button>
-          <button type="button" class="quiz-btn" onclick="leaveQuiz()">Leave for now</button>
+          <button type="button" class="quiz-btn quiz-btn-main" data-onclick="confirmSubmit()">Submit quiz</button>
+          <button type="button" class="quiz-btn" data-onclick="leaveQuiz()">Leave for now</button>
         </aside>
       </div>
       <dialog class="quiz-dialog" id="quiz-dialog" aria-labelledby="quiz-dialog-title"></dialog>`);
@@ -278,8 +278,8 @@
       </dl>
       <p>You cannot change your answers after this.</p>
       <div class="quiz-actions">
-        <button type="button" class="quiz-btn" onclick="this.closest('dialog').close()">Keep working</button>
-        <button type="button" class="quiz-btn quiz-btn-main" id="quiz-submit" onclick="submitQuiz()">Submit</button>
+        <button type="button" class="quiz-btn" data-onclick="closeDialog(this)">Keep working</button>
+        <button type="button" class="quiz-btn quiz-btn-main" id="quiz-submit" data-onclick="submitQuiz()">Submit</button>
       </div>`;
     dialog.showModal();
   };
@@ -323,13 +323,13 @@
           <div class="quiz-topic"><span>${esc(t.topic)}</span><span>${t.correct}/${t.total}</span>
             <div class="quiz-track"><div style="width:${(t.correct / t.total) * 100}%"></div></div></div>`).join("")}
         <div class="quiz-actions">
-          <button type="button" class="quiz-btn" onclick="closeQuizView()">Back to quizzes</button>
-          <button type="button" class="quiz-btn quiz-btn-main" onclick="closeQuizView(); openQuiz(${Number(r.company_id)})">Try new questions</button>
+          <button type="button" class="quiz-btn" data-onclick="closeQuizView()">Back to quizzes</button>
+          <button type="button" class="quiz-btn quiz-btn-main" data-onclick="closeQuizView(); openQuiz(${Number(r.company_id)})">Try new questions</button>
         </div>
       </div>
       <div class="quiz-review-head">
         <h2>Review your answers</h2>
-        <label><input type="checkbox" onchange="document.getElementById('quiz-review').classList.toggle('only-wrong', this.checked)" ${wrong ? "" : "disabled"}> Show only mistakes (${wrong})</label>
+        <label><input type="checkbox" data-onchange="showOnlyWrong(this)" ${wrong ? "" : "disabled"}> Show only mistakes (${wrong})</label>
       </div>
       <div id="quiz-review">${r.questions.map(drawAnswer).join("")}</div>`);
   }
@@ -361,4 +361,5 @@
   };
 
   window.closeQuizView = back;
+  window.showOnlyWrong = (box) => document.getElementById("quiz-review").classList.toggle("only-wrong", box.checked);
 })();

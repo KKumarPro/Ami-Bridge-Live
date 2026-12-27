@@ -1,72 +1,5 @@
+/* Colours, fonts and corners: base.css */
 /* ══════════════════════════════════════════════════════
-       THEME TOKENS
-    ══════════════════════════════════════════════════════ */
-      :root {
-        --c-blue-1: #0ea5e9;
-        --c-blue-2: #2563eb;
-        --c-violet-1: #a855f7;
-        --c-violet-2: #7c3aed;
-        --c-emerald-1: #10b981;
-        --c-emerald-2: #059669;
-        --c-amber: #f59e0b;
-        --c-rose: #f43f5e;
-        --font-sans: "Inter", system-ui, sans-serif;
-        --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
-        --font-mono: "JetBrains Mono", ui-monospace, monospace;
-        --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-        --r-sm: 8px;
-        --r-md: 14px;
-        --r-lg: 22px;
-        --r-xl: 32px;
-        --max: 1240px;
-        --gutter: clamp(20px, 5vw, 64px);
-      }
-      :root,
-      [data-theme="dark"] {
-        --bg: #020817;
-        --bg-2: #060b22;
-        --surface: rgba(18, 22, 44, 0.55);
-        --surface-2: rgba(28, 32, 58, 0.65);
-        --surface-solid: #0f1330;
-        --border: rgba(255, 255, 255, 0.08);
-        --border-strong: rgba(255, 255, 255, 0.14);
-        --fg: #e7ecf7;
-        --fg-soft: #a6aec8;
-        --fg-mute: #707895;
-        --shadow-lg:
-          0 30px 80px -30px rgba(0, 0, 0, 0.8),
-          0 12px 32px -16px rgba(0, 0, 0, 0.6);
-        --shadow-md: 0 14px 36px -18px rgba(0, 0, 0, 0.55);
-        --noise-op: 0.045;
-        --grid-color: rgba(255, 255, 255, 0.035);
-        --glass-tint: rgba(255, 255, 255, 0.04);
-        --ring: rgba(110, 140, 255, 0.25);
-        color-scheme: dark;
-      }
-      [data-theme="light"] {
-        --bg: #f1f5f9;
-        --bg-2: #e8eef6;
-        --surface: rgba(255, 255, 255, 0.82);
-        --surface-2: rgba(255, 255, 255, 0.95);
-        --surface-solid: #ffffff;
-        --border: rgba(2, 8, 23, 0.08);
-        --border-strong: rgba(2, 8, 23, 0.15);
-        --fg: #020817;
-        --fg-soft: #475569;
-        --fg-mute: #64748b;
-        --shadow-lg:
-          0 30px 80px -30px rgba(15, 23, 42, 0.22),
-          0 12px 32px -16px rgba(15, 23, 42, 0.12);
-        --shadow-md: 0 14px 36px -18px rgba(15, 23, 42, 0.12);
-        --noise-op: 0.025;
-        --grid-color: rgba(2, 8, 23, 0.05);
-        --glass-tint: rgba(255, 255, 255, 0.55);
-        --ring: rgba(37, 99, 235, 0.2);
-        color-scheme: light;
-      }
-
-      /* ══════════════════════════════════════════════════════
        RESET
     ══════════════════════════════════════════════════════ */
       *,
@@ -1805,6 +1738,7 @@
       }
       .auth-hidden {
         opacity: 0;
+        visibility: hidden; /* not reachable with the Tab key */
         pointer-events: none;
         position: absolute;
         transform: translateX(20px);
@@ -2207,3 +2141,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Second sign-in step */
+#code-input { font-size: 20px; letter-spacing: 0.18em; }
+.auth-panel .auth-forgot-intro { margin-bottom: 18px; font-size: 14.5px; line-height: 1.6; color: var(--fg-soft); }
+.mob-nav-drawer:not(.mob-open) { visibility: hidden; }
+[data-theme="light"] .step-n { color: var(--fg); }

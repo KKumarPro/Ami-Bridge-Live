@@ -1,8 +1,11 @@
 "use strict";
 
-const { pool } = require("../config/db");
+const { pool, systemPool } = require("../config/db");
 const { analyzeResume } = require("./ai.service");
 const badgeService = require("./badge.service");
+const errorLog = require("./errorLog.service");
+const storage = require("./storage.service");
+const { isEnabled } = require("./feature.service");
 const { extractTextFromPDF } = require("../utils/parser");
 const { runInBackground } = require("../utils/background");
 const logger = require("../utils/logger");
@@ -16,7 +19,8 @@ const MAX_ATTEMPTS = 3;
 const LOCK_MINUTES = 5; // longer than the time budget in ai.service.js
 const DRAIN_BUDGET_MS = 60_000;
 
-const CLAIMABLE = `file_data IS NOT NULL AND analysis_attempts < ${MAX_ATTEMPTS} AND (
+const HAS_FILE = "(file_data IS NOT NULL OR file_key IS NOT NULL)";
+const CLAIMABLE = `${HAS_FILE} AND analysis_attempts < ${MAX_ATTEMPTS} AND (
   analysis_status = 'queued' OR (analysis_status = 'running' AND analysis_locked_until < NOW()))`;
 
 /** Claims a given resume, or the oldest waiting one when resumeId is null. */
@@ -30,8 +34,8 @@ const claim = async (resumeId = null) => {
        SELECT resume_id FROM resumes
        WHERE ${CLAIMABLE} AND ($1::int IS NULL OR resume_id = $1::int)
        ORDER BY upload_date LIMIT 1 FOR UPDATE SKIP LOCKED)
-     RETURNING r.resume_id, r.student_id, r.file_data, r.target_role, u.name AS student_name,
-               r.analysis_locked_until::text AS lock`,
+     RETURNING r.resume_id, r.student_id, r.file_data, r.file_key, r.target_role, u.name AS student_name,
+               r.analysis_attempts AS attempts, r.analysis_locked_until::text AS lock`,
     [resumeId],
   );
   return result.rows[0] || null;
@@ -56,23 +60,37 @@ const finish = (job, status, { error = null, analysis = null } = {}) =>
     ],
   );
 
+/**
+ * A failed analysis is tried again by the daily job. After the last try it stays in the table
+ * as failed: the admin's System page lists it, and the error log tells the owner.
+ */
+const fail = async (job, message, err) => {
+  await finish(job, "failed", { error: message });
+  if (job.attempts < MAX_ATTEMPTS) return;
+  await errorLog.record({
+    place: "Resume analysis",
+    message: `Gave up after ${MAX_ATTEMPTS} tries: ${err?.message || message}`,
+    stack: err?.stack,
+  });
+};
+
 const analyseJob = async (job) => {
   const targetRole = job.target_role || "Web Developer";
   try {
-    const text = await extractTextFromPDF(Buffer.from(job.file_data, "base64"));
-    const analysis = await analyzeResume(text, job.student_name, job.file_data, targetRole);
+    const pdf = job.file_key ? await storage.read(job.file_key) : Buffer.from(job.file_data, "base64");
+    const text = await extractTextFromPDF(pdf);
+    const analysis = await analyzeResume(text, job.student_name, pdf.toString("base64"), targetRole);
     if (analysis._generic) {
-      await finish(job, "failed", { error: analysis.summary });
+      await fail(job, analysis.summary);
       return;
     }
     const saved = await finish(job, "done", { analysis: { ...analysis, target_role: targetRole } });
     if (saved.rows.length) await badgeService.awardResumeScoreBadges(job.student_id, analysis.score);
   } catch (err) {
     const notResume = err.code === "NOT_A_RESUME";
-    if (!notResume) logger.error("[Analysis] Failed:", err.message, { resumeId: job.resume_id });
-    await finish(job, notResume ? "not_resume" : "failed", {
-      error: notResume ? err.message : "The analysis failed. Please try again.",
-    });
+    if (notResume) return void (await finish(job, "not_resume", { error: err.message }));
+    logger.error("[Analysis] Failed:", err.message, { resumeId: job.resume_id });
+    await fail(job, "The analysis failed. Please try again.", err);
   }
 };
 
@@ -85,7 +103,7 @@ const drain = async () => {
   const stopAt = Date.now() + DRAIN_BUDGET_MS;
   try {
     let job;
-    while (Date.now() < stopAt && (job = await claim())) await analyseJob(job);
+    while (Date.now() < stopAt && (await isEnabled("resume_analysis")) && (job = await claim())) await analyseJob(job);
   } finally {
     draining = false;
   }
@@ -99,7 +117,7 @@ const request = async (resumeId, targetRole) => {
     `UPDATE resumes
      SET analysis_status = 'queued', analysis_attempts = 0, analysis_error = NULL,
          analysis_locked_until = NULL, target_role = COALESCE($2, target_role)
-     WHERE resume_id = $1 AND file_data IS NOT NULL
+     WHERE resume_id = $1 AND ${HAS_FILE}
      RETURNING resume_id`,
     [resumeId, targetRole],
   );
@@ -115,7 +133,7 @@ const request = async (resumeId, targetRole) => {
 const queueMissing = async (mentorId = null) => {
   await pool.query(
     `UPDATE resumes SET analysis_status = 'queued'
-     WHERE analysis_status IS NULL AND file_data IS NOT NULL
+     WHERE analysis_status IS NULL AND ${HAS_FILE}
        AND ($1::int IS NULL OR student_id IN (SELECT student_id FROM mentor_assignments WHERE mentor_id = $1::int))`,
     [mentorId],
   );
@@ -125,11 +143,20 @@ const queueMissing = async (mentorId = null) => {
 const catchUp = async () => {
   await pool.query(
     `UPDATE resumes SET analysis_status = 'queued'
-     WHERE analysis_status = 'failed' AND file_data IS NOT NULL AND analysis_attempts < ${MAX_ATTEMPTS}`,
+     WHERE analysis_status = 'failed' AND ${HAS_FILE} AND analysis_attempts < ${MAX_ATTEMPTS}`,
   );
   await queueMissing();
   await drain();
 };
+
+/** Analyses that were given up, for the admin's System page. */
+const listFailed = async () =>
+  (await systemPool.query(
+    `SELECT r.resume_id, r.resume_name, u.name AS student_name, r.analysis_error AS error, r.upload_date
+     FROM resumes r JOIN users u ON u.id = r.student_id
+     WHERE r.analysis_status = 'failed' AND r.analysis_attempts >= ${MAX_ATTEMPTS}
+     ORDER BY r.upload_date DESC LIMIT 50`,
+  )).rows;
 
 /** What to tell the user. A claim that ran out for the last time counts as failed. */
 const publicStatus = (row) => {
@@ -138,4 +165,4 @@ const publicStatus = (row) => {
   return row.analysis_status || "none";
 };
 
-module.exports = { request, queueMissing, drainInBackground, catchUp, publicStatus, claim, finish };
+module.exports = { listFailed, request, queueMissing, drainInBackground, catchUp, publicStatus, claim, finish };

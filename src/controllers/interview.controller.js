@@ -8,7 +8,7 @@ const adminService = require("../services/admin.service");
 const mentorService = require("../services/mentor.service");
 const { bulkRegister: registerFromCsv } = require("../services/bulkRegister.service");
 const R = require("../utils/response");
-const { hasMarkup } = require("../utils/validator");
+const { readFields } = require("../utils/fields");
 const { parsePage, text, toPage } = require("../utils/pagination");
 const { parseId, canAccessStudent } = require("../middlewares/auth.middleware");
 
@@ -75,11 +75,13 @@ const getFeedback = async (req, res, next) => {
 
 const saveFeedback = async (req, res, next) => {
   try {
-    const { feedback_type, feedback_text } = req.body;
+    const { feedback_type, feedback_text } = readFields(req.body, {
+      feedback_type: { label: "Type", max: 100, plain: true },
+      feedback_text: { label: "Message", required: true, max: 5000 },
+    });
     const mentor_id = req.user.id;
     const student_id = parseId(req.body.student_id);
-    if (!student_id || !feedback_text)
-      return R.badRequest(res, "student_id and feedback_text are required");
+    if (!student_id) return R.badRequest(res, "Choose a student.");
     if (!(await canAccessStudent(req.user, student_id)))
       return R.forbidden(res, "This student is not assigned to you");
     const result = await InterviewModel.saveFeedback(
@@ -120,9 +122,9 @@ const getAssignments = async (req, res) => {
 // POST /api/admin/assignments  {mentor_id, student_id}  →  save to DB
 const createAssignment = async (req, res, next) => {
   try {
-    const { mentor_id, student_id } = req.body;
-    if (!mentor_id || !student_id)
-      return R.badRequest(res, "mentor_id and student_id are required");
+    const mentor_id = parseId(req.body?.mentor_id);
+    const student_id = parseId(req.body?.student_id);
+    if (!mentor_id || !student_id) return R.badRequest(res, "Choose a mentor and a student.");
 
     // Prevent duplicates
     const exists = await InterviewModel.checkAssignmentExists(
@@ -180,21 +182,14 @@ const getUser = async (req, res, next) => {
 const updateProfile = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, course, college, phone, city } = req.body;
-    if (!name || !String(name).trim()) {
-      return R.badRequest(res, "Name is required.");
-    }
-    if ([name, course, college, phone, city].some(hasMarkup)) {
-      return R.badRequest(res, "Profile fields cannot contain < or >");
-    }
-    const result = await UserModel.updateProfile(
-      Number(id),
-      String(name).trim(),
-      course  ? String(course).trim()  : null,
-      college ? String(college).trim() : null,
-      phone   ? String(phone).trim()   : null,
-      city    ? String(city).trim()    : null,
-    );
+    const { name, course, college, phone, city } = readFields(req.body, {
+      name: { label: "Name", required: true, max: 200, plain: true },
+      course: { label: "Course", max: 200, plain: true },
+      college: { label: "College", max: 200, plain: true },
+      phone: { label: "Phone", max: 30, pattern: /^[\d\s()+.-]+$/, hint: "can only have digits, spaces and + - ( )." },
+      city: { label: "City", max: 150, plain: true },
+    });
+    const result = await UserModel.updateProfile(Number(id), name, course, college, phone, city);
     if (!result.rows.length) return R.notFound(res, "User not found.");
     return R.ok(res, result.rows[0]);
   } catch (err) {

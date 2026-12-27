@@ -9,7 +9,7 @@ const NOT_SUBMITTED = "NOT EXISTS (SELECT 1 FROM student_attempts a WHERE a.quiz
 const QuizModel = {
   /** Questions per company and topic. company_id null is the shared set. */
   countTopics: () =>
-    pool.query(
+    pool.read(
       `SELECT company_id, COALESCE(topic, 'General') AS topic, COUNT(*)::int AS count
        FROM interview_questions WHERE is_active
        GROUP BY 1, 2 ORDER BY MIN(question_id)`,

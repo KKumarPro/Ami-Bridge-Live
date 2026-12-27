@@ -2,7 +2,6 @@
 
 const express = require("express");
 const cors = require("cors");
-const path = require("path");
 
 // Routes
 const authRoutes = require("./routes/auth.routes");
@@ -12,10 +11,14 @@ const interviewRoutes = require("./routes/interview.routes");
 const internshipRoutes = require("./routes/internship.routes");
 const streakRoutes = require("./routes/streak.routes");
 const badgeRoutes = require("./routes/badge.routes");
+const twoFactorRoutes = require("./routes/twoFactor.routes");
 const systemRoutes = require("./routes/system.routes");
 
 // Middlewares
 const { csrfProtection } = require("./middlewares/csrf.middleware");
+const { securityHeaders } = require("./middlewares/securityHeaders.middleware");
+const { pages, files } = require("./middlewares/pages.middleware");
+const { shedLoad } = require("./middlewares/overload.middleware");
 const { requestLog } = require("./middlewares/request.middleware");
 const errorMiddleware = require("./middlewares/error.middleware");
 const logger = require("./utils/logger");
@@ -24,6 +27,7 @@ const env = require("./config/env");
 const { initDB } = require("./config/db");
 
 const app = express();
+app.disable("x-powered-by");
 
 // Vercel's proxy sets X-Forwarded-For. Elsewhere it could be forged, which
 // would let callers dodge the per-IP rate limits.
@@ -35,9 +39,10 @@ const isAllowedOrigin = (origin) =>
   env.NODE_ENV !== "production" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
 
 // ── Core middleware ────────────────────────────────────────────────────────────
+app.use(securityHeaders);
 app.use(cors({ origin: (origin, cb) => cb(null, isAllowedOrigin(origin)), credentials: true }));
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "200kb" }));
+app.use(express.urlencoded({ extended: false, limit: "20kb" }));
 
 // Sam@X.com and sam@x.com are the same account
 app.use((req, _res, next) => {
@@ -45,19 +50,10 @@ app.use((req, _res, next) => {
   next();
 });
 
-// ── Static files (frontend) ───────────────────────────────────────────────────
-// Vercel's CDN keeps these until the next deployment. Browsers check back each
-// time, so an update shows at once. Vercel gives every file the same date, so the
-// usual size-and-date ETag misses an edit that keeps the size: use the commit.
-app.use(express.static(path.join(__dirname, "..", "public"), {
-  lastModified: false,
-  setHeaders: (res, _file, stat) => {
-    res.set("Cache-Control", "public, max-age=0, s-maxage=86400, must-revalidate");
-    const commit = process.env.VERCEL_GIT_COMMIT_SHA;
-    if (commit) res.set("ETag", `W/"${commit.slice(0, 12)}-${stat.size.toString(16)}"`);
-  },
-}));
+// ── Pages, scripts and styles ─────────────────────────────────────────────────
+app.use(pages, files);
 
+app.use("/api", shedLoad);
 app.use("/api", requestLog);
 app.use("/api", csrfProtection);
 app.use("/api", async (_req, res, next) => {
@@ -78,6 +74,7 @@ app.use("/api", interviewRoutes);
 app.use("/api", internshipRoutes);
 app.use("/api", streakRoutes);
 app.use("/api", badgeRoutes);
+app.use("/api", twoFactorRoutes);
 app.use("/api", systemRoutes);
 
 // ── Global error handler (must be last) ──────────────────────────────────────

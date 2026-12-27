@@ -39,4 +39,9 @@ const logger = {
 };
 
 module.exports = logger;
+module.exports.redact = redact;
 module.exports.requestContext = requestContext;
+
+/** Runs work that is not done on behalf of the signed-in user, with full database access. */
+module.exports.asSystem = (task) =>
+  requestContext.run({ requestId: requestContext.getStore()?.requestId }, task);

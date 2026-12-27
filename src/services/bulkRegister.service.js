@@ -1,7 +1,7 @@
 "use strict";
 
 const { parse } = require("csv-parse/sync");
-const { pool } = require("../config/db");
+const { systemPool: pool } = require("../config/db");
 const { hashPassword } = require("../utils/password");
 const { isEmail, hasMarkup } = require("../utils/validator");
 
@@ -38,6 +38,8 @@ const bulkRegister = async (buffer) => {
     const { name, email, password } = row;
     if (!name || !email || !password) failed.push({ email: email || "?", reason: "Missing required fields" });
     else if (!isEmail(email) || hasMarkup(email) || hasMarkup(name)) failed.push({ email: "?", reason: "Invalid name or email" });
+    else if (password.length < 8 || password.length > 200) failed.push({ email, reason: "Password must have at least 8 characters" });
+    else if (name.length > 200 || email.length > 255) failed.push({ email: email.slice(0, 60), reason: "Name or email is too long" });
     else if (valid.has(email)) skipped.push({ email, reason: "Repeated in this file" });
     else valid.set(email, row);
   }

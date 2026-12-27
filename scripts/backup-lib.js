@@ -5,8 +5,9 @@
 
 const quote = (name) => `"${name.replace(/"/g, '""')}"`;
 
-// Short-lived counters: keep the table, skip the rows
-const SKIP_ROWS = new Set(["rate_limits", "idempotency_keys", "latency_buckets"]);
+// Keep the table, skip the rows: short-lived counters, and the schema version, so
+// that the site applies migrations.js (with the access rules) to a restored database.
+const SKIP_ROWS = new Set(["rate_limits", "idempotency_keys", "latency_buckets", "schema_version"]);
 
 const readDatabase = async (query) => {
   const custom = await query(

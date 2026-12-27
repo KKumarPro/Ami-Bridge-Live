@@ -1,65 +1,4 @@
-/* ── THEME TOKENS ─────────────────────────────────── */
-:root {
-  --c-blue-1: #0ea5e9;
-  --c-blue-2: #2563eb;
-  --c-violet-1: #a855f7;
-  --c-violet-2: #7c3aed;
-  --c-emerald-1: #10b981;
-  --c-emerald-2: #059669;
-  --c-amber: #f59e0b;
-  --c-rose: #f43f5e;
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --r-sm: 8px;
-  --r-md: 14px;
-  --r-lg: 22px;
-  --r-xl: 32px;
-}
-:root,
-[data-theme="dark"] {
-  --bg: #020817;
-  --bg-2: #060b22;
-  --surface: rgba(18, 22, 44, 0.55);
-  --surface-2: rgba(28, 32, 58, 0.65);
-  --surface-solid: #0f1330;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --fg: #e7ecf7;
-  --fg-soft: #a6aec8;
-  --fg-mute: #707895;
-  --shadow-lg:
-    0 30px 80px -30px rgba(0, 0, 0, 0.8), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
-  --shadow-md: 0 14px 36px -18px rgba(0, 0, 0, 0.55);
-  --noise-opacity: 0.045;
-  --grid-color: rgba(255, 255, 255, 0.035);
-  --glass-tint: rgba(255, 255, 255, 0.04);
-  --ring: rgba(110, 140, 255, 0.25);
-  color-scheme: dark;
-}
-[data-theme="light"] {
-  --bg: #f1f5f9;
-  --bg-2: #e2e8f0;
-  --surface: rgba(255, 255, 255, 0.78);
-  --surface-2: rgba(255, 255, 255, 0.92);
-  --surface-solid: #ffffff;
-  --border: rgba(2, 8, 23, 0.08);
-  --border-strong: rgba(2, 8, 23, 0.15);
-  --fg: #020817;
-  --fg-soft: #475569;
-  --fg-mute: #64748b;
-  --shadow-lg:
-    0 30px 80px -30px rgba(15, 23, 42, 0.25),
-    0 12px 32px -16px rgba(15, 23, 42, 0.14);
-  --shadow-md: 0 14px 36px -18px rgba(15, 23, 42, 0.14);
-  --noise-opacity: 0.03;
-  --grid-color: rgba(2, 8, 23, 0.055);
-  --glass-tint: rgba(255, 255, 255, 0.55);
-  --ring: rgba(37, 99, 235, 0.22);
-  color-scheme: light;
-}
+/* Colours, fonts and corners: base.css */
 /* ── RESET ─────────────────────────────────────────── */
 *,
 *::before,
@@ -1117,7 +1056,7 @@ ol {
   border-color: var(--border-strong);
 }
 .company-actions .danger:hover {
-  color: #f87171;
+  color: var(--text-bad);
   border-color: rgba(248, 113, 113, 0.45);
 }
 /* ── TABLE ─────────────────────────────────────────── */
@@ -1283,12 +1222,12 @@ textarea:focus {
   transform: translateY(-2px);
 }
 .intern-badge-paid {
-  color: #6ee7b7;
+  color: var(--text-good);
   background: rgba(16, 185, 129, 0.15);
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 .intern-badge-unpaid {
-  color: #fcd34d;
+  color: var(--text-warn);
   background: rgba(245, 158, 11, 0.15);
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
@@ -1568,10 +1507,10 @@ textarea:focus {
   color: var(--fg);
 }
 .intern-action-btn.edit:hover {
-  color: #60a5fa;
+  color: var(--text-info);
 }
 .intern-action-btn.delete:hover {
-  color: #f87171;
+  color: var(--text-bad);
 }
 
 .avatar-ring {
@@ -2009,9 +1948,9 @@ tbody td {
   font-size: 11px;
   font-weight: 700;
 }
-.intern-badge-paid    { background: rgba(16,185,129,0.15); color: #10b981; }
-.intern-badge-unpaid  { background: rgba(245,158,11,0.15);  color: #f59e0b; }
-.intern-badge-active  { background: rgba(37,99,235,0.12);   color: #3b82f6; }
+.intern-badge-paid    { background: rgba(16,185,129,0.15); color: var(--text-good); }
+.intern-badge-unpaid  { background: rgba(245,158,11,0.15);  color: var(--text-warn); }
+.intern-badge-active  { background: rgba(37,99,235,0.12);   color: var(--text-info); }
 .intern-badge-inactive{ background: var(--surface-2);        color: var(--fg-mute); }
 
 
@@ -2347,15 +2286,15 @@ tbody td {
 }
 .profile-role-badge--student {
   background: rgba(37,99,235,0.15);
-  color: #60a5fa;
+  color: var(--text-info);
 }
 .profile-role-badge--mentor {
   background: rgba(5,150,105,0.15);
-  color: #34d399;
+  color: var(--text-good);
 }
 .profile-role-badge--admin {
   background: rgba(124,58,237,0.15);
-  color: #c084fc;
+  color: var(--text-violet);
 }
 
 /* Save button */
