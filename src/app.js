@@ -47,9 +47,15 @@ app.use((req, _res, next) => {
 
 // ── Static files (frontend) ───────────────────────────────────────────────────
 // Vercel's CDN keeps these until the next deployment. Browsers check back each
-// time, so an update shows at once.
+// time, so an update shows at once. Vercel gives every file the same date, so the
+// usual size-and-date ETag misses an edit that keeps the size: use the commit.
 app.use(express.static(path.join(__dirname, "..", "public"), {
-  setHeaders: (res) => res.set("Cache-Control", "public, max-age=0, s-maxage=86400, must-revalidate"),
+  lastModified: false,
+  setHeaders: (res, _file, stat) => {
+    res.set("Cache-Control", "public, max-age=0, s-maxage=86400, must-revalidate");
+    const commit = process.env.VERCEL_GIT_COMMIT_SHA;
+    if (commit) res.set("ETag", `W/"${commit.slice(0, 12)}-${stat.size.toString(16)}"`);
+  },
 }));
 
 app.use("/api", requestLog);

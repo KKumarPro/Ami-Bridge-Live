@@ -43,6 +43,19 @@ test("logs are JSON with a request id and no email addresses", async () => {
   assert.equal(entry.status, 401);
 });
 
+test("returning visitors get a page again after each deployment", async () => {
+  const visit = (etag) => call("GET", "/", { headers: { "If-None-Match": etag, "Cache-Control": "max-age=0" } });
+  try {
+    process.env.VERCEL_GIT_COMMIT_SHA = "a".repeat(40);
+    const etag = (await call("GET", "/")).headers.get("etag");
+    assert.equal((await visit(etag)).status, 304);
+    process.env.VERCEL_GIT_COMMIT_SHA = "b".repeat(40);
+    assert.equal((await visit(etag)).status, 200);
+  } finally {
+    delete process.env.VERCEL_GIT_COMMIT_SHA;
+  }
+});
+
 test("the server refuses to start without a strong JWT_SECRET", () => {
   const run = spawnSync(process.execPath, ["-e", "require('./src/config/env')"], {
     cwd: path.join(__dirname, ".."),
