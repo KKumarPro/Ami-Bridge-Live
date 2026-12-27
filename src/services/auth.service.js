@@ -62,10 +62,10 @@ const signUp = async (name, email, password) => {
 const register = async (name, email, password, role) => {
   await checkNewAccount(name, email, password);
   const hashed = await hashPassword(password);
+  const { otp, hash, expiresAt } = await createCode(); // before the account: a busy server may refuse here
   const result = await UserModel.create(name, email, hashed, role);
   const user = result.rows[0];
 
-  const { otp, hash, expiresAt } = await createCode();
   await UserModel.setVerificationOtp(email, hash, expiresAt);
 
   const emailResult = await emailService.sendVerificationEmail({

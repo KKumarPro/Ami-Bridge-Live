@@ -192,3 +192,20 @@ test("a stopping server finishes the request in progress and then exits cleanly"
     child.kill();
   }
 });
+
+test("checking passwords does not hold up other visitors, and both versions agree", async () => {
+  const { hashPassword, verifyPassword, needsRehash } = require("../src/utils/password");
+  const wasm = require("hash-wasm");
+  const hash = await hashPassword("Tiger!Runs7Far");
+  assert.equal(needsRehash(hash), false);
+  assert.equal(await wasm.argon2Verify({ password: "Tiger!Runs7Far", hash }), true); // the fallback reads it
+  const older = await wasm.argon2id({ password: "Tiger!Runs7Far", salt: Buffer.alloc(16, 1), memorySize: 19456, iterations: 2, parallelism: 1, hashLength: 32, outputType: "encoded" });
+  assert.deepEqual([await verifyPassword("Tiger!Runs7Far", older), await verifyPassword("wrong", older)], [true, false]);
+
+  let longest = 0;
+  let last = performance.now();
+  const timer = setInterval(() => { longest = Math.max(longest, performance.now() - last); last = performance.now(); }, 5);
+  await Promise.all(Array.from({ length: 40 }, () => verifyPassword("Tiger!Runs7Far", hash)));
+  clearInterval(timer);
+  assert.ok(longest < 300, `everything stood still for ${Math.round(longest)} ms`); // it was over 1000
+});

@@ -2,7 +2,7 @@
 
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { start, sql, mailServers } = require("./setup");
+const { start, sql, waitFor, mailServers } = require("./setup");
 const { emailProblem } = require("../src/services/emailCheck.service");
 const { passwordProblem } = require("../src/services/password.service");
 
@@ -118,4 +118,14 @@ test("the same rules hold for sign-up, reset, new users and CSV files; old passw
   assert.match(data.details.failed.map((f) => f.reason).join("|"), /still needs.*Temporary/);
 
   assert.equal((await login("s1@x.io", "password123")).status, 200);
+});
+
+test("a campus behind one address can sign in, while wrong passwords from it are still limited", async () => {
+  const count = async () => (await sql("SELECT count FROM rate_limits WHERE key LIKE 'login-ip:%'"))[0]?.count ?? 0;
+  for (let i = 0; i < 5; i++) assert.equal((await login("s1@x.io")).status, 200);
+  await waitFor(async () => (await count()) === 0);
+  for (let i = 0; i < 3; i++) await login(`nobody${i}@x.io`);
+  assert.equal(await count(), 3);
+  await sql("UPDATE rate_limits SET count = 300 WHERE key LIKE 'login-ip:%'");
+  assert.equal((await login("s1@x.io")).status, 429);
 });

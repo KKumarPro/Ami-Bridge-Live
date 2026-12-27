@@ -46,8 +46,9 @@ const byIpAndEmail = (req) => `${req.ip}|${byEmail(req)}`;
  * @param {number} options.max        - requests allowed per window
  * @param {number} options.windowMs   - window length in milliseconds
  * @param {(req) => string} options.keyBy - who is being counted
+ * @param {boolean} options.failuresOnly - forget requests that turn out fine, such as a right password
  */
-const rateLimit = ({ name, max, windowMs, keyBy = byIp }) => async (req, res, next) => {
+const rateLimit = ({ name, max, windowMs, keyBy = byIp, failuresOnly = false }) => async (req, res, next) => {
   const key = `${name}:${keyBy(req)}`;
   let hit;
   try {
@@ -60,6 +61,13 @@ const rateLimit = ({ name, max, windowMs, keyBy = byIp }) => async (req, res, ne
   if (hit.count > max) {
     res.set("Retry-After", String(Math.max(1, hit.retryAfter)));
     return res.status(429).json({ error: "Too many requests. Please wait and try again." });
+  }
+  if (failuresOnly) {
+    res.once("finish", () => {
+      if (res.statusCode >= 400) return;
+      pool.query("UPDATE rate_limits SET count = count - 1 WHERE key = $1 AND count > 0", [key])
+        .catch((err) => logger.warn("[RateLimit] Not corrected:", err.message));
+    });
   }
   next();
 };

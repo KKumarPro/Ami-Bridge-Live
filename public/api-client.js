@@ -93,28 +93,33 @@
   };
 
   // Two parts of a page that ask for the same thing at the same moment share one request.
-  // A read that fails because the connection or the server is struggling is tried again,
-  // each time after a longer, slightly random pause so that browsers do not all return at once.
+  // What fails because the connection or the server is struggling is tried again, each time
+  // after a longer, partly random pause so that browsers do not all return at once. Anything
+  // but a read is only repeated after a busy answer (503 with Retry-After): then the server
+  // has not started on it.
   const running = new Map();
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const readWithRetry = async (input, options) => {
+  const LAST_ATTEMPT = 3;
+  const sendWithRetry = async (input, options, isRead) => {
     for (let attempt = 0; ; attempt++) {
       const wait = 400 * 2 ** attempt * (0.5 + Math.random());
       try {
         const response = await nativeFetch(input, options);
-        const busy = response.status === 502 || response.status === 504 || (response.status === 503 && response.headers.has("Retry-After"));
-        if (!busy || attempt === 2) return response;
-        await pause(Math.max(wait, Math.min(5, Number(response.headers.get("Retry-After")) || 0) * 1000));
+        const full = response.status === 503 && response.headers.has("Retry-After");
+        const failed = full || (isRead && [502, 504].includes(response.status));
+        if (!failed || attempt === LAST_ATTEMPT) return response;
+        const asked = Math.min(5, Number(response.headers.get("Retry-After")) || 0) * 1000;
+        await pause(Math.max(wait, asked * (0.7 + Math.random() * 1.3)));
       } catch (err) {
-        if (attempt === 2 || options.signal?.aborted) throw err;
+        if (!isRead || attempt === LAST_ATTEMPT || options.signal?.aborted) throw err;
         await pause(wait);
       }
     }
   };
   const read = async (input, options) => {
-    if (options.signal) return readWithRetry(input, options);
+    if (options.signal) return sendWithRetry(input, options, true);
     if (!running.has(input)) {
-      running.set(input, readWithRetry(input, options).finally(() => running.delete(input)));
+      running.set(input, sendWithRetry(input, options, true).finally(() => running.delete(input)));
     }
     return (await running.get(input)).clone();
   };
@@ -130,7 +135,7 @@
       headers.set("Idempotency-Key", window.amiIdempotencyKey(input + options.body));
     }
     const all = { ...options, headers, credentials: "include" };
-    const response = await (/^get$/i.test(all.method || "GET") ? read(input, all) : nativeFetch(input, all));
+    const response = await (/^get$/i.test(all.method || "GET") ? read(input, all) : sendWithRetry(input, all, false));
     if (response.status === 401) {
       window.amiSignOutLocally();
       if (/_dashboard/.test(location.pathname)) location.href = "index.html";
