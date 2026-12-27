@@ -24,7 +24,8 @@ const readRows = (buffer) => {
       `CSV missing required columns: ${missing.join(", ")}. Required: name, email, password. Optional: mentor_email`,
     );
   }
-  return rows;
+  const clean = (email) => String(email || "").trim().toLowerCase();
+  return rows.map((row) => ({ ...row, email: clean(row.email), mentor_email: clean(row.mentor_email) }));
 };
 
 const bulkRegister = async (buffer) => {

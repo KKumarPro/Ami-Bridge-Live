@@ -3,7 +3,7 @@
 // Runs only when the number stored in schema_version is lower than this one.
 // To change the schema: add to SQL below, keep it safe to run twice, raise VERSION.
 // Only add things. The previous deployment keeps using this database after a rollback.
-const VERSION = 2;
+const VERSION = 3;
 
 const questions = JSON.stringify(require("../data/questions")).replace(/'/g, "''");
 
@@ -161,6 +161,26 @@ const SQL = `
   CREATE INDEX IF NOT EXISTS idx_questions_company     ON interview_questions (company_id);
   CREATE INDEX IF NOT EXISTS idx_internships_created   ON internships (created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_users_reset_token     ON users (reset_token) WHERE reset_token IS NOT NULL;
+
+  CREATE INDEX IF NOT EXISTS idx_feedback_mentor       ON mentor_feedback (mentor_id);
+  CREATE INDEX IF NOT EXISTS idx_attempts_company      ON student_attempts (company_id);
+  CREATE INDEX IF NOT EXISTS idx_attempt_details_question ON attempt_details (question_id);
+
+  -- The app looks emails up in lower case. A clash is left alone for an admin to sort out.
+  UPDATE users u SET email = LOWER(TRIM(u.email))
+    WHERE u.email <> LOWER(TRIM(u.email))
+      AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id <> u.id AND LOWER(TRIM(o.email)) = LOWER(TRIM(u.email)));
+
+  -- NOT VALID: checks new rows and leaves old ones alone
+  ALTER TABLE student_attempts   DROP CONSTRAINT IF EXISTS attempts_valid;
+  ALTER TABLE student_attempts   ADD  CONSTRAINT attempts_valid CHECK
+    (student_id IS NOT NULL AND company_id IS NOT NULL AND max_score > 0 AND total_score BETWEEN 0 AND max_score) NOT VALID;
+  ALTER TABLE mentor_assignments DROP CONSTRAINT IF EXISTS assignments_valid;
+  ALTER TABLE mentor_assignments ADD  CONSTRAINT assignments_valid CHECK (student_id IS NOT NULL AND mentor_id IS NOT NULL) NOT VALID;
+  ALTER TABLE mentor_feedback    DROP CONSTRAINT IF EXISTS feedback_valid;
+  ALTER TABLE mentor_feedback    ADD  CONSTRAINT feedback_valid CHECK (student_id IS NOT NULL AND mentor_id IS NOT NULL) NOT VALID;
+  ALTER TABLE resumes            DROP CONSTRAINT IF EXISTS resumes_valid;
+  ALTER TABLE resumes            ADD  CONSTRAINT resumes_valid CHECK (student_id IS NOT NULL) NOT VALID;
 
   INSERT INTO badge_types (name, description, icon, color, criteria)
   VALUES

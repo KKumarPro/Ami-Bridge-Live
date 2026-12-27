@@ -39,6 +39,12 @@ app.use(cors({ origin: (origin, cb) => cb(null, isAllowedOrigin(origin)), creden
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
+// Sam@X.com and sam@x.com are the same account
+app.use((req, _res, next) => {
+  if (typeof req.body?.email === "string") req.body.email = req.body.email.trim().toLowerCase();
+  next();
+});
+
 // ── Static files (frontend) ───────────────────────────────────────────────────
 // Vercel's CDN keeps these until the next deployment. Browsers check back each
 // time, so an update shows at once.

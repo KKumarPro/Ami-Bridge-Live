@@ -1577,6 +1577,12 @@
         var ov = document.createElement("div");
         ov.style.cssText = "display:none;position:fixed;inset:0;z-index:199;background:rgba(0,0,0,0.5);backdrop-filter:blur(3px);";
         document.body.appendChild(ov);
+
+        window.closeMobNav = function () {
+          drawer.classList.remove("mob-open");
+          ov.style.display = "none";
+          document.body.style.overflow = "";
+        };
         ov.addEventListener("click", closeMobNav);
 
         /* Hamburger */
@@ -1593,12 +1599,6 @@
         });
 
         document.getElementById("mob-nav-close").addEventListener("click", closeMobNav);
-
-        window.closeMobNav = function () {
-          drawer.classList.remove("mob-open");
-          ov.style.display = "none";
-          document.body.style.overflow = "";
-        };
 
         window.addEventListener("resize", function () {
           if (window.innerWidth > 768) closeMobNav();
