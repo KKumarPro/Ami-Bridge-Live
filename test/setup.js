@@ -18,6 +18,15 @@ const { PGlite } = require("@electric-sql/pglite");
 const bcrypt = require("bcryptjs");
 const { SCHEMA } = require("./base-schema");
 
+// Mail servers of domains. Everything not listed here can receive mail.
+const mailServers = { "nomail.io": [], "null.io": [{ exchange: "", priority: 0 }], "hidden-temp.io": [{ exchange: "mail.mailinator.com", priority: 1 }] };
+require("dns").promises.resolveMx = async (domain) => {
+  const found = mailServers[domain] || [{ exchange: `mx.${domain}`, priority: 10 }];
+  if (found instanceof Error) throw found;
+  if (!found.length) throw Object.assign(new Error("no mail server"), { code: "ENODATA" });
+  return found;
+};
+
 const db = new PGlite();
 const ready = db.exec(SCHEMA);
 const queries = [];
@@ -159,4 +168,4 @@ const waitFor = async (check, ms = 5000) => {
   }
 };
 
-module.exports = { start, sql, pdf, waitFor, ai, outage, ANALYSIS, queries, userQueries, blobs, db };
+module.exports = { start, sql, pdf, waitFor, ai, outage, ANALYSIS, queries, userQueries, blobs, mailServers, db };

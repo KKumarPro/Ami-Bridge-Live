@@ -9,6 +9,7 @@
 const MIGRATIONS = [
   { version: 4, name: "baseline", sql: require("./004-baseline") },
   { version: 5, name: "sessions and file storage", sql: require("./005-sessions-and-files") },
+  { version: 6, name: "unconfirmed sign-ups", sql: require("./006-signups") },
 ];
 
 const VERSION = MIGRATIONS.at(-1).version;

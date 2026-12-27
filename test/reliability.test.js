@@ -67,7 +67,7 @@ test("a reset link works once, also when it is used twice at the same moment", a
   await sql("UPDATE users SET reset_token = $1, reset_token_expires = NOW() + INTERVAL '1 hour' WHERE id = 5", [hash]);
   const use = (password) => call("POST", "/api/auth/reset-password", { body: { token, password } });
   assert.equal((await use("short")).data.field, "password");
-  const both = await Promise.all([use("password-one"), use("password-two")]);
+  const both = await Promise.all([use("Mango-River7!sky"), use("Paper#Cloud92kite")]);
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 400]);
 });
 
@@ -165,11 +165,11 @@ test("a full server says so at once, and says when to come back", async () => {
 // ── Migrations ───────────────────────────────────────────────────────────────
 test("migrations are numbered, recorded once, and only the missing ones run", async () => {
   const history = await sql("SELECT version, name FROM schema_history ORDER BY version");
-  assert.deepEqual(history.map((h) => h.version), [4, 5]);
-  assert.equal(migrations.VERSION, 5);
+  assert.deepEqual(history.map((h) => h.version), [4, 5, 6]);
+  assert.equal(migrations.VERSION, 6);
   assert.ok(!migrations.sqlAfter(4).includes("CREATE TABLE IF NOT EXISTS two_factor"));
   await db.exec(migrations.SQL); // all of them again: nothing changes
-  assert.equal((await sql("SELECT COUNT(*)::int AS n FROM schema_history"))[0].n, 2);
+  assert.equal((await sql("SELECT COUNT(*)::int AS n FROM schema_history"))[0].n, 3);
 });
 
 // ── Shutdown ─────────────────────────────────────────────────────────────────

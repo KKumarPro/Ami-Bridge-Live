@@ -666,7 +666,7 @@ async function processCSVFile(file) {
 function downloadSampleCSV(e) {
   e.preventDefault();
   const csv =
-    "name,email,password,mentor_email\nRahul Sharma,rahul@example.com,pass123,mentor@college.edu\nPriya Singh,priya@example.com,pass123,\n";
+    "name,email,password,mentor_email\nRahul Sharma,rahul@yourcollege.edu,Mango-River7!sky,mentor@yourcollege.edu\nPriya Singh,priya@yourcollege.edu,Paper#Cloud92kite,\n";
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   a.download = "sample_students.csv";

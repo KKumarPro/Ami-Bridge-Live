@@ -4,8 +4,6 @@ const env = require("../config/env");
 const authService = require("../services/auth.service");
 const streakService = require("../services/streak.service");
 const { requireFields } = require("../utils/validator");
-const { readFields } = require("../utils/fields");
-const { PASSWORD } = require("../validators/auth.validator");
 const R = require("../utils/response");
 const session = require("../services/session.service");
 
@@ -20,29 +18,14 @@ const getRequestBaseUrl = (req) => {
   return `${req.protocol}://${req.get("host")}`;
 };
 
-const createAccount = (allowedRoles) => async (req, res, next) => {
-  try {
-    const err = requireFields(req.body, ["name", "email", "password", "role"]);
-    if (err) return R.badRequest(res, err);
-    if (!allowedRoles.includes(req.body.role)) {
-      return R.forbidden(res, "Mentor and admin accounts can only be created by an admin.");
-    }
-    const user = await authService.register(
-      req.body.name,
-      req.body.email,
-      req.body.password,
-      req.body.role,
-      { baseUrl: getRequestBaseUrl(req) },
-    );
-    return R.created(res, user);
-  } catch (err) {
-    if (err.status) return res.status(err.status).json({ error: err.message, field: err.field });
-    next(err);
-  }
+// The errors carry the form field that is wrong; the error handler sends it on
+const register = async (req, res) => {
+  if (req.body.role !== "student") return R.forbidden(res, "Mentor and admin accounts can only be created by an admin.");
+  return R.created(res, await authService.signUp(req.body.name, req.body.email, req.body.password));
 };
 
-const register = createAccount(["student"]);
-const createUserAsAdmin = createAccount(["student", "mentor", "admin"]);
+const createUserAsAdmin = async (req, res) =>
+  R.created(res, await authService.register(req.body.name, req.body.email, req.body.password, req.body.role));
 
 const logout = async (req, res) => {
   await session.end(req, res);
@@ -64,7 +47,7 @@ const login = async (req, res, next) => {
     if (result.challenge) return R.ok(res, { twoFactor: true, challenge: result.challenge });
     return await signIn(res, result);
   } catch (err) {
-    if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
+    if (err.status) return res.status(err.status).json({ error: err.message, code: err.code, signup: err.signup });
     next(err);
   }
 };
@@ -90,7 +73,7 @@ const verifySignupOtp = async (req, res, next) => {
   try {
     const err = requireFields(req.body, ["email", "otp"]);
     if (err) return R.badRequest(res, err);
-    const result = await authService.verifySignupOtp(req.body.email, req.body.otp);
+    const result = await authService.verifySignupOtp(req.body.email, req.body.otp, req.body.signup);
     return R.ok(res, result);
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
@@ -102,7 +85,7 @@ const resendSignupOtp = async (req, res, next) => {
   try {
     const err = requireFields(req.body, ["email"]);
     if (err) return R.badRequest(res, err);
-    const result = await authService.resendSignupOtp(req.body.email);
+    const result = await authService.resendSignupOtp(req.body.email, req.body.signup);
     return R.ok(res, result);
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
@@ -114,7 +97,6 @@ const resetPassword = async (req, res, next) => {
   try {
     const err = requireFields(req.body, ["token", "password"]);
     if (err) return R.badRequest(res, err);
-    readFields(req.body, { password: PASSWORD });
     const result = await authService.resetPassword(req.body.token, req.body.password);
     return R.ok(res, result);
   } catch (err) {

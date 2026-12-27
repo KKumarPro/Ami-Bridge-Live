@@ -73,7 +73,7 @@ test("mentor overview uses the same number of queries for any number of students
 });
 
 test("bulk register: batched, linked to mentors, bad rows reported", async () => {
-  const csv = "name,email,password,mentor_email\nJo,jo@x.io,password456,mentor@x.io\nJo,jo@x.io,password456,\nSam,s1@x.io,password456,\n<b>,b@x.io,password456,\nShort,short@x.io,pass456,\nZed,,p,\nKit,Kit@X.io,password456,nobody@x.io\nKit,kit@x.io,password456,\n";
+  const csv = "name,email,password,mentor_email\nJo,jo@x.io,Mango-River7!sky,mentor@x.io\nJo,jo@x.io,Mango-River7!sky,\nSam,s1@x.io,Mango-River7!sky,\n<b>,b@x.io,Mango-River7!sky,\nWeak,weak@x.io,password123,\nZed,,p,\nKit,Kit@X.io,Mango-River7!sky,nobody@x.io\nKit,kit@x.io,Mango-River7!sky,\n";
   const form = new FormData();
   form.append("csvFile", new Blob([csv], { type: "text/csv" }), "a.csv");
   const from = queries.length;

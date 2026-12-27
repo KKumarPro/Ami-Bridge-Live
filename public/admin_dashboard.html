@@ -12,6 +12,7 @@
   <script src="api-client.js"></script>
   <script defer src="keyboard.js"></script>
   <script defer src="dashboard-ui.js"></script>
+  <script defer src="password-rules.js"></script>
   <script defer src="admin.js"></script>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Space+Grotesk:wght@300..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
@@ -860,6 +861,7 @@
             <input
               type="password"
               id="add-user-password"
+              autocomplete="new-password"
               class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-primary focus:border-primary outline-none"
               required
               placeholder="••••••••"

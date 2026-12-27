@@ -68,7 +68,7 @@ const UserModel = {
 
   findByResetToken: (token) =>
     pool.query(
-      "SELECT id FROM users WHERE reset_token = $1 AND reset_token_expires > NOW()",
+      "SELECT id, name, email FROM users WHERE reset_token = $1 AND reset_token_expires > NOW()",
       [token]
     ),
 

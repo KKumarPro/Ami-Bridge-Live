@@ -367,6 +367,7 @@ async function handleLogin(e) {
     const data = await res.json().catch(() => ({}));
 
     if (res.status === 403 && data.code === "EMAIL_NOT_VERIFIED") {
+      openSignup.set(data.signup || null);
       window.__pendingVerifyEmail = email;
       openVerifyPanel(email);
       showToast("Please verify your email before signing in.", "info");
@@ -433,14 +434,48 @@ async function handleLoginCode(e) {
   }
 }
 
+// The id of a sign-up that still needs its code. Kept for this tab only, so a reload doesn't lose it.
+const openSignup = {
+  get: () => { try { return sessionStorage.getItem("ami_signup") || undefined; } catch (_) { return openSignup.id; } },
+  set(id) {
+    openSignup.id = id;
+    try {
+      if (id) sessionStorage.setItem("ami_signup", id);
+      else sessionStorage.removeItem("ami_signup");
+    } catch (_) { /* storage is blocked: the variable is enough */ }
+  },
+};
+
+/** Shows what is wrong with the email, with a button to take over a suggested correction. */
+function showEmailError(message) {
+  amiFieldError("signup-email", message);
+  const better = /^Did you mean (\S+@\S+)\?$/.exec(message)?.[1];
+  if (!better) return;
+  const use = document.createElement("button");
+  use.type = "button";
+  use.className = "auth-link";
+  use.textContent = "Use this";
+  use.addEventListener("click", () => {
+    const input = document.getElementById("signup-email");
+    input.value = better;
+    input.dispatchEvent(new Event("input", { bubbles: true })); // also clears the error
+    input.focus();
+  });
+  document.getElementById("signup-email-error").append(" ", use);
+}
+
+amiPasswordRules("signup-password", () => ({ name: getInputValue("signup-name"), email: getInputValue("signup-email") }));
+amiPasswordRules("reset-password");
+
 async function handleSignup(e) {
   e.preventDefault();
   const name = getInputValue("signup-name");
   const email = getInputValue("signup-email").toLowerCase();
   const password = document.getElementById("signup-password")?.value || "";
   if (!amiRequire("signup-name", "signup-email", "signup-password")) return;
-  if (password.length < 8) {
-    amiFieldError("signup-password", `Use at least 8 characters. You have ${password.length}.`);
+  const problem = amiPasswordProblem(password, { name, email });
+  if (problem) {
+    amiFieldError("signup-password", problem);
     return;
   }
 
@@ -457,11 +492,10 @@ async function handleSignup(e) {
       body: JSON.stringify({ name, email, password, role: "student" }),
     });
     const data = await res.json().catch(() => ({}));
-    if (data.field === "email") {
-      amiFieldError("signup-email", data.error);
-      return;
-    }
+    if (data.field === "email") return showEmailError(data.error);
+    if (data.field === "password") return amiFieldError("signup-password", data.error);
     if (!res.ok) throw new Error(data.error || "Signup failed.");
+    openSignup.set(data.signup);
 
     window.__pendingVerifyEmail = email;
     openVerifyPanel(email);
@@ -470,7 +504,7 @@ async function handleSignup(e) {
       showToast("We sent a verification code to your email.", "success");
     } else {
       showToast(
-        "Account created, but the verification email could not be sent right now. Use resend code.",
+        "The email with your code could not be sent right now. Press Resend code in a minute.",
         "error",
       );
     }
@@ -498,7 +532,7 @@ async function handleVerifySignup(e) {
     const res = await fetch(API_BASE + "/api/auth/verify-email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, otp }),
+      body: JSON.stringify({ email, otp, signup: openSignup.get() }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 400 || res.status === 404) {
@@ -508,7 +542,8 @@ async function handleVerifySignup(e) {
     if (!res.ok) throw new Error(data.error || "Verification failed.");
 
     window.__pendingVerifyEmail = null;
-    showToast("Email verified! You can sign in now.", "success");
+    openSignup.set(null);
+    showToast("Email verified! Your account is ready. You can sign in now.", "success");
     setTimeout(() => toggleAuth("login"), 700);
     const loginEmail = document.getElementById("login-email");
     if (loginEmail) loginEmail.value = email;
@@ -531,7 +566,7 @@ async function handleResendVerification() {
     const res = await fetch(API_BASE + "/api/auth/resend-verification", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, signup: openSignup.get() }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Could not resend code.");
@@ -597,8 +632,9 @@ async function handleResetPassword(e) {
     showToast("Missing or invalid reset link.", "error");
     return;
   }
-  if (password.length < 8) {
-    amiFieldError("reset-password", `Use at least 8 characters. You have ${password.length}.`);
+  const problem = amiPasswordProblem(password);
+  if (problem) {
+    amiFieldError("reset-password", problem);
     return;
   }
   if (password !== confirmPw) {
@@ -619,6 +655,7 @@ async function handleResetPassword(e) {
       body: JSON.stringify({ token, password }),
     });
     const data = await res.json().catch(() => ({}));
+    if (data.field === "password") return amiFieldError("reset-password", data.error);
     if (!res.ok) throw new Error(data.error || "Reset failed.");
 
     showToast("Password reset! Please sign in with your new password.", "success");

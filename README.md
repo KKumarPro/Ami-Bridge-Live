@@ -135,8 +135,8 @@ The platform supports **three distinct user roles**:
 
 ```
 name,email,password,mentor_email
-John Doe,john@example.com,password123,mentor@example.com
-Jane Smith,jane@example.com,pass456,
+John Doe,john@yourcollege.edu,Mango-River7!sky,mentor@yourcollege.edu
+Jane Smith,jane@yourcollege.edu,Paper#Cloud92kite,
 ```
 
 ---
@@ -484,6 +484,11 @@ Add a numbered file to `src/migrations/` and list it in `index.js`. It is applie
 - Colours, fonts and corners come from `public/base.css`. Use its variables, not new colour codes.
 - The Content-Security-Policy blocks code inside HTML. Write `data-onclick="save(4)"` instead of `onclick`, and put scripts in a file.
 - Wrap each part of a page in `amiPart(box, task)`: when it fails, only that part shows an error with a Try again button.
+
+### **Who can sign up**
+
+- An email must be able to receive mail: temporary mail services, domains without a mail server and typing mistakes such as `gmial.com` are refused (`src/services/emailCheck.service.js`). The account is created only when the code from the email is entered. Unfinished sign-ups are deleted after 2 days.
+- The rules for new passwords are in `public/password-rules.js`, used by the forms and by the server. The server also refuses passwords that are easy to guess. They apply to sign-up, password reset, new users and CSV files. Existing passwords keep working.
 
 ### **Many users**
 

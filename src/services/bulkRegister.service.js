@@ -3,7 +3,10 @@
 const { parse } = require("csv-parse/sync");
 const { systemPool: pool } = require("../config/db");
 const { hashPassword } = require("../utils/password");
-const { isEmail, hasMarkup } = require("../utils/validator");
+const { emailProblem } = require("./emailCheck.service");
+const { passwordProblem } = require("./password.service");
+const { createLimiter } = require("../utils/limiter");
+const { hasMarkup } = require("../utils/validator");
 
 const MAX_ROWS = 500; // each password hash takes real CPU time
 
@@ -34,12 +37,15 @@ const bulkRegister = async (buffer) => {
   const skipped = [];
   const valid = new Map(); // by email, so a repeated row is created once
 
-  for (const row of rows) {
+  const oneOfTen = createLimiter({ running: 10, waiting: MAX_ROWS }); // domains to look up at a time
+  const emailProblems = await Promise.all(rows.map((row) => row.email && oneOfTen(() => emailProblem(row.email))));
+
+  for (const [i, row] of rows.entries()) {
     const { name, email, password } = row;
     if (!name || !email || !password) failed.push({ email: email || "?", reason: "Missing required fields" });
-    else if (!isEmail(email) || hasMarkup(email) || hasMarkup(name)) failed.push({ email: "?", reason: "Invalid name or email" });
-    else if (password.length < 8 || password.length > 200) failed.push({ email, reason: "Password must have at least 8 characters" });
-    else if (name.length > 200 || email.length > 255) failed.push({ email: email.slice(0, 60), reason: "Name or email is too long" });
+    else if (hasMarkup(name) || name.length > 200) failed.push({ email: email.slice(0, 254), reason: "Invalid name" });
+    else if (emailProblems[i]) failed.push({ email: hasMarkup(email) ? "?" : email.slice(0, 254), reason: emailProblems[i] });
+    else if (passwordProblem(password, row)) failed.push({ email, reason: passwordProblem(password, row) });
     else if (valid.has(email)) skipped.push({ email, reason: "Repeated in this file" });
     else valid.set(email, row);
   }

@@ -12,8 +12,9 @@ before(async () => ({ call, login, server } = await start()));
 after(() => server.close());
 
 test("codes and reset links never appear in responses", async () => {
-  await call("POST", "/api/auth/register", { body: { name: "N", email: "n@x.io", password: "password123", role: "student" } });
-  assert.equal((await call("POST", "/api/auth/resend-verification", { body: { email: "n@x.io" } })).data.otp, undefined);
+  const { signup } = (await call("POST", "/api/auth/register", { body: { name: "N", email: "n@x.io", password: "Mango-River7!sky", role: "student" } })).data;
+  const resent = await call("POST", "/api/auth/resend-verification", { body: { email: "n@x.io", signup } });
+  assert.deepEqual([resent.status, resent.data.otp], [200, undefined]);
   for (const email of ["s1@x.io", "nobody@x.io"]) {
     assert.deepEqual((await call("POST", "/api/auth/forgot-password", { body: { email } })).data, { sent: true });
   }

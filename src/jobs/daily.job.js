@@ -5,6 +5,7 @@ const env = require("../config/env");
 const analysis = require("../services/analysis.service");
 const errorLog = require("../services/errorLog.service");
 const latency = require("../services/latency.service");
+const SignupModel = require("../models/signup.model");
 const session = require("../services/session.service");
 const { sendMail } = require("../services/email.service");
 const logger = require("../utils/logger");
@@ -16,6 +17,7 @@ const cleanUp = async () => {
   await pool.query("DELETE FROM latency_buckets WHERE hour < NOW() - INTERVAL '30 days'");
   await errorLog.cleanUp();
   await session.cleanUp();
+  await SignupModel.cleanUp();
 };
 
 const alertOnSlowEndpoints = async () => {

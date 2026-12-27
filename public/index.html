@@ -10,7 +10,8 @@
     <link rel="stylesheet" href="base.css" />
     <script src="api-client.js"></script>
     <script defer src="keyboard.js"></script>
-    <script defer src="home.js"></script>
+    <script defer src="password-rules.js"></script>
+  <script defer src="home.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -838,8 +839,8 @@
                   <input
                     type="password"
                     id="reset-password"
-                    placeholder="Min. 8 characters"
-                    minlength="8"
+                    placeholder="At least 10 characters"
+                    autocomplete="new-password"
                     required
                   />
                 </div>
@@ -849,7 +850,7 @@
                     type="password"
                     id="reset-password-confirm"
                     placeholder="Re-enter new password"
-                    minlength="8"
+                    autocomplete="new-password"
                     required
                   />
                 </div>
@@ -939,8 +940,8 @@
                   <input
                     type="password"
                     id="signup-password"
-                    placeholder="Min. 8 characters"
-                    minlength="8"
+                    placeholder="At least 10 characters"
+                    autocomplete="new-password"
                     required
                   />
                 </div>

@@ -5,6 +5,9 @@ const env = require("../config/env");
 const logger = require("../utils/logger");
 const { hashPassword, verifyPassword, needsRehash } = require("../utils/password");
 const UserModel = require("../models/user.model");
+const SignupModel = require("../models/signup.model");
+const { checkEmail } = require("./emailCheck.service");
+const { checkPassword } = require("./password.service");
 const streakService = require("./streak.service");
 const emailService = require("./email.service");
 const session = require("./session.service");
@@ -21,7 +24,17 @@ const canExposeSecrets = (emailResult) =>
 const hashResetToken = (token) =>
   crypto.createHash("sha256").update(String(token)).digest("hex");
 
-const register = async (name, email, password, role) => {
+const CODE_MINUTES = 10;
+
+/** A new code to send by mail, with the hash and the end time to store. */
+const createCode = async () => {
+  const otp = String(crypto.randomInt(100000, 1000000));
+  return { otp, hash: await hashPassword(otp), expiresAt: new Date(Date.now() + CODE_MINUTES * 60 * 1000) };
+};
+
+const checkNewAccount = async (name, email, password) => {
+  checkPassword(password, { name, email });
+  await checkEmail(email);
   const existing = await UserModel.findByEmail(email);
   if (existing.rows.length > 0) {
     const err = new Error("This email already has an account. Sign in instead.");
@@ -29,15 +42,31 @@ const register = async (name, email, password, role) => {
     err.field = "email";
     throw err;
   }
+};
 
+/**
+ * A student signs up. There is no account until the code from the email is entered. The id goes
+ * back to this browser only and is needed with the code, so nobody can slip their own password
+ * into someone else's sign-up.
+ */
+const signUp = async (name, email, password) => {
+  await checkNewAccount(name, email, password);
+  const id = crypto.randomUUID();
+  const code = await createCode();
+  await SignupModel.create({ id, email, name, password: await hashPassword(password), code: code.hash, expiresAt: code.expiresAt });
+  const emailResult = await emailService.sendVerificationEmail({ to: email, name, otp: code.otp });
+  return { name, email, signup: id, verificationRequired: true, emailSent: emailResult.sent, emailDevMode: emailResult.devMode || false };
+};
+
+/** An admin creates an account. It is there at once, and its owner confirms the email at the first sign-in. */
+const register = async (name, email, password, role) => {
+  await checkNewAccount(name, email, password);
   const hashed = await hashPassword(password);
   const result = await UserModel.create(name, email, hashed, role);
   const user = result.rows[0];
 
-  const otp = String(crypto.randomInt(100000, 999999));
-  const hashedOtp = await hashPassword(otp);
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-  await UserModel.setVerificationOtp(email, hashedOtp, expiresAt);
+  const { otp, hash, expiresAt } = await createCode();
+  await UserModel.setVerificationOtp(email, hash, expiresAt);
 
   const emailResult = await emailService.sendVerificationEmail({
     to: user.email,
@@ -57,6 +86,13 @@ const register = async (name, email, password, role) => {
 const login = async (email, password) => {
   const result = await UserModel.findByEmail(email);
   if (result.rows.length === 0) {
+    // Signed up, but the code from the email was never entered
+    for (const signup of (await SignupModel.findLatest(email)).rows) {
+      if (await verifyPassword(password, signup.password)) {
+        throw Object.assign(new Error("Please verify your email before signing in."),
+          { status: 403, code: "EMAIL_NOT_VERIFIED", signup: signup.signup_id });
+      }
+    }
     const err = new Error("Invalid credentials");
     err.status = 400;
     throw err;
@@ -126,7 +162,28 @@ const loginWithCode = async (challenge, code) => {
   return completeLogin(user);
 };
 
-const verifySignupOtp = async (email, otp) => {
+const findSignup = async (id, email) => {
+  const isId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id || "");
+  const signup = isId && (await SignupModel.find(id, email)).rows[0];
+  if (!signup) throw Object.assign(new Error("This sign-up is no longer open. Please create your account again."), { status: 404 });
+  return signup;
+};
+
+const confirmSignUp = async (id, email, otp) => {
+  const signup = await findSignup(id, email);
+  if (new Date(signup.expires_at) < new Date()) {
+    throw Object.assign(new Error("Verification code expired. Please resend a new one."), { status: 400 });
+  }
+  if (!(await verifyPassword(String(otp).trim(), signup.code))) {
+    throw Object.assign(new Error("Invalid verification code."), { status: 400 });
+  }
+  const user = (await SignupModel.complete(signup.signup_id)).rows[0];
+  if (!user) throw Object.assign(new Error("This email already has an account. Sign in instead."), { status: 400 });
+  return { ...user, verified: true };
+};
+
+const verifySignupOtp = async (email, otp, signupId) => {
+  if (signupId) return confirmSignUp(signupId, email, otp);
   const result = await UserModel.findByVerificationEmail(email);
   if (result.rows.length === 0) {
     const err = new Error("No account found for that email.");
@@ -167,23 +224,19 @@ const verifySignupOtp = async (email, otp) => {
   };
 };
 
-const resendSignupOtp = async (email) => {
-  const result = await UserModel.findByVerificationEmail(email);
-  if (result.rows.length === 0) {
-    const err = new Error("No account found for that email.");
-    err.status = 404;
-    throw err;
+const resendSignupOtp = async (email, signupId) => {
+  let user;
+  if (signupId) {
+    user = await findSignup(signupId, email);
+  } else {
+    user = (await UserModel.findByVerificationEmail(email)).rows[0];
+    if (!user) throw Object.assign(new Error("No account found for that email."), { status: 404 });
+    if (user.email_verified) return { sent: false, alreadyVerified: true, verified: true };
   }
 
-  const user = result.rows[0];
-  if (user.email_verified) {
-    return { sent: false, alreadyVerified: true, verified: true };
-  }
-
-  const otp = String(crypto.randomInt(100000, 999999));
-  const hashedOtp = await hashPassword(otp);
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-  await UserModel.setVerificationOtp(email, hashedOtp, expiresAt);
+  const { otp, hash, expiresAt } = await createCode();
+  if (signupId) await SignupModel.setCode(user.signup_id, hash, expiresAt);
+  else await UserModel.setVerificationOtp(email, hash, expiresAt);
 
   const emailResult = await emailService.sendVerificationEmail({
     to: user.email,
@@ -196,7 +249,7 @@ const resendSignupOtp = async (email) => {
     emailSent: emailResult.sent,
     devMode: emailResult.devMode || false,
     otp: canExposeSecrets(emailResult) ? otp : undefined,
-    expiresInMinutes: 10,
+    expiresInMinutes: CODE_MINUTES,
   };
 };
 
@@ -241,7 +294,9 @@ const resetPassword = async (token, newPassword) => {
   const invalid = () =>
     Object.assign(new Error("This reset link was already used or has expired. Please request a new one."), { status: 400 });
   const tokenHash = hashResetToken(token);
-  if (!(await UserModel.findByResetToken(tokenHash)).rows.length) throw invalid();
+  const owner = (await UserModel.findByResetToken(tokenHash)).rows[0];
+  if (!owner) throw invalid();
+  checkPassword(newPassword, owner);
 
   // The update looks for the token again, so of two requests at once only one succeeds
   const user = (await UserModel.resetPassword(tokenHash, await hashPassword(newPassword))).rows[0];
@@ -252,6 +307,7 @@ const resetPassword = async (token, newPassword) => {
 };
 
 module.exports = {
+  signUp,
   register,
   login,
   loginWithCode,

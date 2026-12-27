@@ -156,7 +156,7 @@ test("a switched-off feature stops on the server at once, and comes back", async
   for (const key of ["quizzes", "signup", "internships", "resume_analysis"]) assert.equal((await set(key, false)).status, 200);
   const blocked = [
     await call("POST", "/api/quizzes/1/start", { as: student }),
-    await call("POST", "/api/auth/register", { body: { name: "N", email: "n@x.io", password: "password123", role: "student" } }),
+    await call("POST", "/api/auth/register", { body: { name: "N", email: "n@x.io", password: "Mango-River7!sky", role: "student" } }),
     await call("GET", "/api/internships", { as: student }),
   ];
   assert.deepEqual(blocked.map((r) => [r.status, r.data.code]), Array(3).fill([503, "FEATURE_OFF"]));

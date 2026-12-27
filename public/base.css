@@ -134,3 +134,11 @@ button:disabled { cursor: default; opacity: 0.6; }
   }
   .cursor-glow { display: none !important; }
 }
+
+/* Rules of a new password, ticked off while typing (password-rules.js) */
+.password-rules { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.password-rules li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.4; color: var(--fg-soft); }
+.password-rules li::before { content: "○"; flex: none; width: 14px; text-align: center; }
+.password-rules li.ok { color: var(--text-good); }
+.password-rules li.ok::before { content: "✓"; font-weight: 700; }
+.password-show { align-self: flex-start; margin-top: 8px; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--text-info); }

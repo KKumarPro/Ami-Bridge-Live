@@ -431,6 +431,11 @@ function closeModal(id) {
   amiClearErrors(document.getElementById(id));
 }
 
+amiPasswordRules("add-user-password", () => ({
+  name: document.getElementById("add-user-name").value,
+  email: document.getElementById("add-user-email").value,
+}));
+
 async function submitUser() {
   const nameInput = document.getElementById("add-user-name").value;
   const emailInput = document.getElementById("add-user-email").value;
@@ -471,7 +476,7 @@ async function submitUser() {
       closeModal("user-modal");
       document.getElementById("add-user-form").reset();
     } else {
-      if (data.field === "email") amiFieldError("add-user-email", data.error);
+      if (["email", "password"].includes(data.field)) amiFieldError(`add-user-${data.field}`, data.error);
       else showToast(data.error || "Failed to add user", "error");
     }
   } catch (e) {
@@ -1173,7 +1178,7 @@ async function adminProcessCSV(file) {
 function adminDownloadSampleCSV(e) {
   e.preventDefault();
   const csv =
-    "name,email,password,mentor_email\nRahul Sharma,rahul@example.com,password123,mentor@college.edu\nPriya Singh,priya@example.com,password123,\nAmit Kumar,amit@example.com,password123,mentor@college.edu\n";
+    "name,email,password,mentor_email\nRahul Sharma,rahul@yourcollege.edu,Mango-River7!sky,mentor@yourcollege.edu\nPriya Singh,priya@yourcollege.edu,Paper#Cloud92kite,\nAmit Kumar,amit@yourcollege.edu,Lamp+Forest38tea,mentor@yourcollege.edu\n";
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   a.download = "sample_students.csv";

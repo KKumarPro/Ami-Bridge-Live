@@ -88,7 +88,7 @@ test("bad ids and database errors reveal nothing", async () => {
 
 test("capital letters and spaces in an email do not matter", async () => {
   assert.equal((await login(" S1@X.io ")).status, 200);
-  const again = await call("POST", "/api/auth/register", { body: { name: "N", email: "S1@x.IO", password: "password123", role: "student" } });
+  const again = await call("POST", "/api/auth/register", { body: { name: "N", email: "S1@x.IO", password: "Mango-River7!sky", role: "student" } });
   assert.deepEqual([again.status, again.data.error], [400, "This email already has an account. Sign in instead."]);
   await sql("UPDATE users SET email = 'S2@X.io' WHERE email = 's2@x.io'"); // an account from before
   await db.exec(migrations.SQL);
@@ -96,27 +96,27 @@ test("capital letters and spaces in an email do not matter", async () => {
 });
 
 test("sign-up: students publicly, mentors and admins only by an admin", async () => {
-  const register = (role, email, as) => call("POST", as ? "/api/admin/users" : "/api/auth/register", { as, body: { name: "N", email, password: "password123", role } });
+  const register = (role, email, as) => call("POST", as ? "/api/admin/users" : "/api/auth/register", { as, body: { name: "N", email, password: "Mango-River7!sky", role } });
   assert.equal((await register("admin", "a@x.io")).status, 403);
   assert.equal((await register("mentor", "m@x.io")).status, 403);
   assert.equal((await register("mentor", "m@x.io", mentor)).status, 403);
   assert.equal((await register("mentor", "m@x.io", admin)).status, 201);
-  assert.equal((await register("student", "n@x.io")).status, 201);
-  assert.equal((await login("n@x.io")).data.code, "EMAIL_NOT_VERIFIED");
-  const code = (await call("POST", "/api/auth/resend-verification", { body: { email: "n@x.io" } })).data.otp;
-  assert.equal((await call("POST", "/api/auth/verify-email", { body: { email: "n@x.io", otp: code } })).data.verified, true);
-  assert.equal((await login("n@x.io")).status, 200);
+  // The new mentor confirms the email at the first sign-in
+  assert.equal((await login("m@x.io", "Mango-River7!sky")).data.code, "EMAIL_NOT_VERIFIED");
+  const code = (await call("POST", "/api/auth/resend-verification", { body: { email: "m@x.io" } })).data.otp;
+  assert.equal((await call("POST", "/api/auth/verify-email", { body: { email: "m@x.io", otp: code } })).data.verified, true);
+  assert.equal((await login("m@x.io", "Mango-River7!sky")).status, 200);
 });
 
 test("password reset: link ignores the caller's site, works once, ends old sessions", async () => {
   const asked = await call("POST", "/api/auth/forgot-password", { body: { email: "s2@x.io" }, headers: { origin: "https://evil.example" } });
   assert.doesNotMatch(asked.data.resetLink, /evil/);
   const token = new URL(asked.data.resetLink).searchParams.get("reset_token");
-  const reset = () => call("POST", "/api/auth/reset-password", { body: { token, password: "newpass123" } });
+  const reset = () => call("POST", "/api/auth/reset-password", { body: { token, password: "Paper#Cloud92kite" } });
   assert.equal((await reset()).status, 200);
   assert.equal((await reset()).status, 400);
   assert.equal((await call("GET", "/api/companies", { as: otherStudent })).status, 401);
-  assert.equal((await login("s2@x.io", "newpass123")).status, 200);
+  assert.equal((await login("s2@x.io", "Paper#Cloud92kite")).status, 200);
 });
 
 test("role changes apply at once and forged cookies fail", async () => {

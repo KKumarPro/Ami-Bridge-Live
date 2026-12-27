@@ -13,6 +13,8 @@ const HOUR = 60 * MINUTE;
 // Per-IP limits are generous because a whole campus can share one address.
 router.post("/register",
   rateLimit({ name: "register-ip", max: 60, windowMs: HOUR }),
+  // Each sign-up sends a mail, so an address can't be flooded
+  rateLimit({ name: "register-account", max: 5, windowMs: HOUR, keyBy: byEmail }),
   requireFeature("signup"), validateRegister, ctrl.register);
 
 router.post("/login",

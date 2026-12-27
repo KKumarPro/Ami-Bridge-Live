@@ -4,32 +4,28 @@ const { isEmail } = require("../utils/validator");
 const { readFields, fail } = require("../utils/fields");
 
 const ROLES = ["student", "mentor", "admin"];
-// Length is what makes a password strong. The upper limit keeps hashing affordable.
-const PASSWORD = { label: "Password", required: true, max: 200, pattern: /^[\s\S]{8,}$/, hint: "must have at least 8 characters." };
+const MAX_PASSWORD = 200; // keeps hashing affordable
 
-const checkEmail = (email) => {
-  if (typeof email !== "string" || email.length > 255 || !isEmail(email)) fail("email", "Enter a full email address, like name@example.com.");
+// Only the form of the input. auth.service.js decides whether the email and password are good enough.
+const checkCredentials = ({ email, password }) => {
+  if (typeof email !== "string" || email.length > 255 || !isEmail(email)) fail("email", "Enter a full email address, like name@gmail.com.");
+  if (typeof password !== "string" || !password || password.length > MAX_PASSWORD) fail("password", "Enter your password.");
 };
 
 const validateRegister = (req, _res, next) => {
   const body = req.body || {};
-  // The password is checked but kept as typed: spaces may be part of it
   const { name, role } = readFields(body, {
     name: { label: "Name", required: true, max: 200, plain: true },
-    password: PASSWORD,
     role: { label: "Role", required: true, max: 20, oneOf: ROLES },
   });
-  if (typeof body.password !== "string") fail("password", "Password must be text.");
-  checkEmail(body.email);
+  checkCredentials(body);
   Object.assign(body, { name, role });
   next();
 };
 
 const validateLogin = (req, _res, next) => {
-  const { email, password } = req.body || {};
-  if (typeof password !== "string" || !password || password.length > PASSWORD.max) fail("password", "Email and password are required");
-  checkEmail(email);
+  checkCredentials(req.body || {});
   next();
 };
 
-module.exports = { validateRegister, validateLogin, PASSWORD };
+module.exports = { validateRegister, validateLogin };
